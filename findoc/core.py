@@ -109,19 +109,18 @@ def extract_fields(text):
     return fields
 
 
-def validate(fields):
+def validate(fields, *, check_completeness=False):
     issues = []
-    for field in (
-        "supplier",
-        "invoice_number",
-        "date",
-        "currency",
-        "subtotal",
-        "vat",
-        "total",
-    ):
-        if not fields.get(field):
-            issues.append("Champ manquant · " + field)
+    if not fields.get("total"):
+        issues.append("Total TTC à renseigner pour vérifier la facture")
+    if not fields.get("currency"):
+        issues.append("Devise à renseigner pour vérifier la facture")
+    if check_completeness:
+        issues.extend(
+            "Champ non extrait · " + field
+            for field in ("supplier", "invoice_number", "date", "subtotal", "vat")
+            if not fields.get(field)
+        )
     if fields.get("currency") and fields["currency"] not in CURRENCY:
         issues.append("Devise inconnue")
     if fields.get("date"):

@@ -76,6 +76,38 @@ function setView() {
   $("nav-documents").toggleAttribute("aria-current", !chat);
   $(chat ? "nav-assistant" : "nav-documents").setAttribute("aria-current", "page");
   document.title = (chat ? "Assistant" : "Documents") + " · FinDoc AI";
+  if (chat) loadStatementOptions();
+}
+
+async function loadStatementOptions(preferredId) {
+  const select = $("assistant-statement");
+  try {
+    const data = await api("/api/assistant/statements");
+    const selectedId = preferredId ?? select.value;
+    select.replaceChildren(new Option("Tous les documents", ""));
+    for (const doc of data.items) {
+      const label = doc.name + (doc.mode ? " · " + modes[doc.mode] : "")
+        + (doc.status === "verified" ? " · Vérifié" : " · À vérifier");
+      select.append(new Option(label, String(doc.id)));
+    }
+    if (Array.from(select.options).some((option) => option.value === selectedId)) select.value = selectedId;
+    return select.value === selectedId;
+  } catch {
+    // A failed list refresh leaves conversation and existing options available.
+  }
+}
+
+async function analyzeDocument(docId) {
+  if (dirty || saving) {
+    notice("review-notice", "Enregistrez vos corrections avant de lancer l’analyse.", true);
+    return;
+  }
+  closeReview();
+  location.hash = "#assistant";
+  if (!await loadStatementOptions(String(docId))) return;
+  history = [];
+  $("question").value = "Résume ce document";
+  $("ask-form").requestSubmit();
 }
 
 function displayDate(value) {
@@ -156,15 +188,17 @@ async function upload(fileList) {
   $("browse").disabled = true;
   const mode = $("mode").value;
   let success = 0;
+  let singleDocumentId;
   const failures = [];
   try {
     for (const [index, file] of files.entries()) {
       notice("upload-notice", "Importation " + (index + 1) + "/" + files.length + " · " + file.name);
       const query = new URLSearchParams({ name: file.name, mode });
       try {
-        await api("/api/documents?" + query, {
+        const receipt = await api("/api/documents?" + query, {
           method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file
         });
+        singleDocumentId = receipt.id;
         success++;
       } catch (err) {
         failures.push(file.name + " · " + err.message);
@@ -173,6 +207,7 @@ async function upload(fileList) {
     notice("upload-notice", [success + " fichier(s) accepté(s) sur " + files.length + ".", ...failures].join("\n"), failures.length > 0);
     if (success) offset = 0;
     await loadList();
+    if (files.length === 1 && singleDocumentId != null) await openReview(singleDocumentId);
   } finally {
     uploading = false;
     $("files").value = "";
@@ -202,6 +237,9 @@ function evidencePages(pages) {
       element("summary", "Page " + page.page + (page.engine ? " · " + page.engine : "")),
       transcript
     );
+    if (page.models_run?.length) {
+      details.append(element("p", "Modèles exécutés · " + page.models_run.join(", "), "hint"));
+    }
     pane.append(details);
   }
   return pane;
@@ -209,10 +247,14 @@ function evidencePages(pages) {
 
 function fieldsForm(doc) {
   const form = element("form", undefined, "fields");
-  form.append(element("h3", "Champs à vérifier"));
+  form.append(
+    element("h3", "Champs de facture"),
+    element("p", "Le total TTC et la devise sont requis pour vérifier une facture et l’inclure dans les calculs. Les autres champs peuvent rester vides.", "hint")
+  );
   const values = doc.result.fields || {};
   const keys = new Set([...Object.keys(labels), ...Object.keys(values)]);
   const inputs = new Map();
+  const suggestionNotes = new Map();
   for (const [idx, key] of Array.from(keys).entries()) {
     const row = element("div", undefined, "field-row");
     const label = element("label", labels[key] ?? key);
@@ -222,6 +264,7 @@ function fieldsForm(doc) {
     input.value = values[key] ?? "";
     input.dir = "auto";
     input.autocomplete = "off";
+    input.required = key === "total" || key === "currency";
     label.htmlFor = input.id;
     inputs.set(key, input);
     row.append(label, input);
@@ -234,18 +277,74 @@ function fieldsForm(doc) {
         row.append(element("small", " · Confiance " + value, "hint"));
       }
     }
+    const suggestionNote = element("div", source?.formula
+      ? (source.original_value != null ? `Recalculé · valeur lue ${source.original_value} · ` : "Calculé · ") + source.formula
+      : "", "hint");
+    suggestionNotes.set(key, suggestionNote);
+    input.addEventListener("input", () => { suggestionNote.textContent = ""; });
+    row.append(suggestionNote);
     form.append(row);
   }
-  const save = element("button", "Enregistrer la vérification", "button solid");
+  const readFields = () => Object.fromEntries(Array.from(inputs, ([key, input]) => [key, input.value.trim()]).filter(([, value]) => value));
+  const tools = element("div", undefined, "completion-actions");
+  const calculate = action("Calculer les montants manquants", "button secondary", () => fillMissing(false));
+  const groq = action("Compléter avec Groq", "button secondary", () => fillMissing(true));
+  tools.append(calculate, groq);
+  form.append(tools, element("p", "Compléter avec Groq envoie des extraits du texte de ce document à Groq.", "hint"));
+  const save = element("button", "Vérifier la facture", "button solid");
   save.type = "submit";
   form.append(save);
+
+  async function fillMissing(useGroq) {
+    calculate.disabled = groq.disabled = save.disabled = true;
+    notice("review-notice", useGroq ? "Recherche des champs manquants…" : "Calcul en cours…");
+    const fields = readFields();
+    try {
+      const result = await api("/api/documents/" + encodeURIComponent(doc.id) + "/complete", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields, version: doc.version, groq: useGroq })
+      });
+      if (!form.isConnected || selected?.id !== doc.id) return;
+      if (JSON.stringify(readFields()) !== JSON.stringify(fields)) {
+        notice("review-notice", "Les champs ont changé. Relancez la recherche pour utiliser les valeurs actuelles.");
+        return;
+      }
+      let count = 0;
+      let corrected = 0;
+      for (const [key, suggestion] of Object.entries(result.suggestions)) {
+        inputs.get(key).value = suggestion.value;
+        const note = suggestionNotes.get(key);
+        if (suggestion.formula) {
+          note.textContent = (suggestion.original_value != null
+            ? `Recalculé · valeur précédente ${suggestion.original_value} · ` : "Calculé · ") + suggestion.formula;
+          if (suggestion.page != null) {
+            note.append(" · ", action("Page " + suggestion.page, "source-button", () => showPage(suggestion.page)));
+          }
+        } else {
+          note.replaceChildren(action("Groq · Page " + suggestion.page, "source-button", () => showPage(suggestion.page)));
+          if (suggestion.original_value != null) note.prepend(`Corrigé · valeur précédente ${suggestion.original_value} · `);
+        }
+        if (suggestion.original_value != null) corrected++;
+        else count++;
+      }
+      if (count || corrected) dirty = true;
+      const summary = count ? `${count} champ(s) complété(s) à vérifier.` : "";
+      const fixes = corrected ? `${corrected} champ(s) corrigé(s) dans la fiche.` : "";
+      notice("review-notice", [summary, fixes, result.warning, result.diagnosis].filter(Boolean).join("\n"), !count && !corrected && Boolean(result.warning));
+    } catch (err) {
+      if (form.isConnected && selected?.id === doc.id) notice("review-notice", err.message, true);
+    } finally {
+      calculate.disabled = groq.disabled = save.disabled = false;
+    }
+  }
+
   form.addEventListener("input", () => { dirty = true; });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (saving) return;
-    const fields = Object.fromEntries(Array.from(inputs, ([key, input]) => [key, input.value.trim()]).filter(([, value]) => value));
+    if (saving || save.disabled) return;
+    const fields = readFields();
     saving = true;
-    save.disabled = true;
+    calculate.disabled = groq.disabled = save.disabled = true;
     for (const input of inputs.values()) input.disabled = true;
     notice("review-notice", "Enregistrement en cours…");
     try {
@@ -260,34 +359,297 @@ function fieldsForm(doc) {
       notice("review-notice", err.status === 409 ? "Cette version a changé. Copiez vos corrections et rouvrez le document pour charger la dernière version." : err.message, true);
     } finally {
       saving = false;
-      save.disabled = false;
+      calculate.disabled = groq.disabled = save.disabled = false;
       for (const input of inputs.values()) input.disabled = false;
     }
   });
   return form;
 }
 
+const statementTitles = {
+  balance_sheet: "Bilan",
+  income_statement: "Compte de résultat",
+  cash_flow: "Flux de trésorerie"
+};
+
+function statementForm(doc) {
+  const form = element("form", undefined, "statement-form");
+  const tables = doc.result.tables || [];
+  if (!tables.length) return form;
+  const groups = [];
+  const fieldset = element("fieldset", undefined, "statement-controls");
+  function input(value, label, maxLength = 80) {
+    const node = element("input");
+    node.type = "text";
+    node.autocomplete = "off";
+    node.value = value ?? "";
+    node.maxLength = maxLength;
+    node.setAttribute("aria-label", label);
+    return node;
+  }
+  for (const source of tables) {
+    const section = element("section", undefined, "statement-section");
+    const title = statementTitles[source.kind] || "État financier";
+    const heading = element("div", undefined, "section-head");
+    heading.append(element("h3", title),
+      action("Texte p. " + source.page, "source-button", () => showPage(source.page)));
+    section.append(heading);
+    const currency = input(source.currency, "Devise", 3);
+    const scale = element("select");
+    for (const [value, label] of [[1, "Unités"], [1000, "Milliers"], [1000000, "Millions"]]) {
+      const option = element("option", label);
+      option.value = value;
+      scale.append(option);
+    }
+    scale.value = String(source.scale);
+    const meta = element("div", undefined, "statement-meta");
+    const currencyLabel = element("label", "Devise");
+    currencyLabel.append(currency);
+    const scaleLabel = element("label", "Unité de présentation");
+    scaleLabel.append(scale);
+    meta.append(currencyLabel, scaleLabel);
+    section.append(meta);
+    const wrap = element("div", undefined, "statement-scroll");
+    const table = element("table", undefined, "statement-table");
+    const caption = element("caption", title + " · Page " + source.page, "sr-only");
+    const head = element("thead");
+    const headers = element("tr");
+    const headingCell = (text) => {
+      const cell = element("th", text);
+      cell.scope = "col";
+      return cell;
+    };
+    headers.append(headingCell("Section"), headingCell("Poste"));
+    const periods = source.periods.map((p, i) => {
+      const provisional = /^Colonne \d+$/.test(p);
+      const period = input(provisional ? "" : p, "Période " + (i + 1));
+      period.required = true;
+      if (provisional) period.placeholder = p;
+      const cell = headingCell();
+      cell.append(period);
+      headers.append(cell);
+      return period;
+    });
+    headers.append(headingCell("Ligne"));
+    head.append(headers);
+    const body = element("tbody");
+    const edits = [];
+    function addRow(row, origin = null) {
+      const line = element("tr");
+      const name = input(row.label, "Libellé du poste", 250);
+      const group = input(row.section, "Section", 150);
+      const amounts = periods.map((period, i) => {
+        const old = row.cells?.[i];
+        const cell = input(old?.amount, "Montant " + (period.value || (i + 1)), 50);
+        cell.inputMode = "decimal";
+        if (old?.raw) {
+          cell.title = "Valeur lue · " + old.raw;
+          if (old.amount == null) cell.placeholder = old.raw;
+        }
+        return cell;
+      });
+      for (const value of [group, name, ...amounts]) {
+        const td = element("td");
+        td.append(value);
+        line.append(td);
+      }
+      const control = element("td");
+      const edit = { origin, name, group, amounts, line };
+      edits.push(edit);
+      const remove = action("Retirer", "source-button", () => {
+        line.remove();
+        edits.splice(edits.indexOf(edit), 1);
+        dirty = true;
+      });
+      remove.setAttribute("aria-label", "Retirer le poste " + (row.label || "ajouté"));
+      control.append(remove);
+      line.append(control);
+      body.append(line);
+      return name;
+    }
+    source.rows.forEach((row, i) => addRow(row, i));
+    table.append(caption, head, body);
+    wrap.append(table);
+    section.append(wrap, action("Ajouter un poste", "button secondary", () => {
+      dirty = true;
+      addRow({}).focus();
+    }));
+    fieldset.append(section);
+    groups.push({currency, scale, periods, edits});
+  }
+  const actions = element("div", undefined, "statement-actions");
+  const submit = element("button", "Enregistrer la vérification", "button solid");
+  submit.type = "submit";
+  actions.append(submit);
+  const verified = doc.status === "verified";
+  const link = element("a", verified ? "Télécharger le CSV" : "Télécharger le CSV provisoire", "button secondary");
+  link.href = "/api/documents/" + encodeURIComponent(doc.id) + "/statement.csv" + (verified ? "" : "?provisional=1");
+  actions.append(link);
+  fieldset.append(actions);
+  form.append(fieldset);
+  form.addEventListener("input", () => { dirty = true; });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (saving) return;
+    const tableEdits = groups.map(({currency, scale, periods, edits}) => ({
+      currency: currency.value, scale: Number(scale.value), periods: periods.map(p => p.value),
+      rows: edits.map(({origin, name, group, amounts}) => ({
+        origin, label: name.value, section: group.value, amounts: amounts.map(a => a.value)
+      }))
+    }));
+    saving = true;
+    fieldset.disabled = true;
+    notice("review-notice", "Enregistrement en cours…");
+    try {
+      await api("/api/documents/" + encodeURIComponent(doc.id) + "/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: doc.version, tables: tableEdits })
+      });
+      dirty = false;
+      await loadList();
+      await openReview(doc.id, null, "Tableaux vérifiés.");
+    } catch (err) {
+      notice("review-notice", err.message, true);
+    } finally {
+      saving = false;
+      fieldset.disabled = false;
+    }
+  });
+  return form;
+}
+
+async function reprocessDocument(doc, event) {
+  if (dirty || saving) {
+    notice("review-notice", "Terminez votre vérification avant de relancer l’extraction.", true);
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api("/api/documents/" + encodeURIComponent(doc.id) + "/reprocess", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version: doc.version })
+    });
+    await loadList();
+    if (selected?.id === doc.id) await openReview(doc.id, null, "Extraction relancée.");
+  } catch (err) {
+    if (selected?.id === doc.id) notice("review-notice", err.message, true);
+    button.disabled = false;
+  }
+}
+
+function originalPreview(doc, targetPage) {
+  const pane = element("section", undefined, "original-preview");
+  const header = element("div", undefined, "original-header");
+  const base = "/api/documents/" + encodeURIComponent(doc.id);
+  const pdf = doc.media_type === "application/pdf";
+  const url = base + "/source" + (pdf && targetPage != null ? "#page=" + targetPage : "");
+  const link = element("a", "Ouvrir l’original", "button secondary");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  header.append(element("h3", "Fichier original"), link);
+  pane.append(header);
+  if (pdf) {
+    const controls = element("div", undefined, "original-pages");
+    const status = element("span");
+    status.setAttribute("role", "status");
+    const image = element("img", undefined, "original-image");
+    image.hidden = true;
+    let page = targetPage ?? 1;
+    let count = 0;
+    const previous = action("Précédente", "button secondary", () => loadPage(page - 1));
+    const next = action("Suivante", "button secondary", () => loadPage(page + 1));
+    controls.append(previous, status, next);
+    pane.append(controls, image);
+
+    async function loadPage(number) {
+      previous.disabled = next.disabled = true;
+      status.textContent = "Chargement de la page…";
+      try {
+        const response = await fetch(base + "/image-preview?page=" + number);
+        if (!response.ok) throw new Error();
+        const data = await response.blob();
+        if (!pane.isConnected) return;
+        const src = URL.createObjectURL(data);
+        try {
+          image.src = src;
+          await image.decode();
+          image.alt = "PDF original · Page " + number + " · " + doc.name;
+          image.hidden = false;
+        } finally {
+          URL.revokeObjectURL(src);
+        }
+        page = number;
+        count = Number(response.headers.get("X-PDF-Pages"));
+        link.href = base + "/source#page=" + page;
+        status.textContent = "Page " + page + " sur " + count;
+      } catch {
+        status.textContent = "Aperçu indisponible. Ouvrez le fichier original.";
+      } finally {
+        previous.disabled = page <= 1 || !count;
+        next.disabled = page >= count;
+      }
+    }
+
+    loadPage(page);
+  } else if (doc.media_type?.startsWith("image/")) {
+    const image = element("img", undefined, "original-image");
+    image.alt = "Original · " + doc.name;
+    image.addEventListener("error", () => {
+      image.replaceWith(element("p", "Aperçu indisponible. Ouvrez le fichier original.", "hint"));
+    }, { once: true });
+    image.src = doc.media_type === "image/tiff" ? base + "/image-preview" : url;
+    pane.append(image);
+  }
+  return pane;
+}
+
 function renderReview(doc, targetPage) {
+  const sameDocument = selected?.id === doc.id;
   selected = doc;
   $("review-title").textContent = doc.name;
   const content = $("review-content");
   const state = element("div", undefined, "detail-status");
   state.append(statusBadge(doc.status), element("span", (modes[doc.mode] ?? doc.mode) + " · " + displayDate(doc.created)));
-  content.replaceChildren(state);
-  if (!doc.result) {
-    content.append(element("p", doc.error || "Les données extraites s’afficheront à la fin du traitement.", doc.error ? "notice error" : "hint"));
+  if (["review", "failed"].includes(doc.status)) {
+    state.append(action("Relancer l’extraction", "button secondary", (event) => reprocessDocument(doc, event)));
+  }
+  const results = element("div", undefined, "review-results");
+  if (sameDocument) {
+    content.querySelector(".detail-status").replaceWith(state);
+    content.querySelector(".review-results").replaceWith(results);
+  } else {
+    content.replaceChildren(state, originalPreview(doc, targetPage), results);
+  }
+  if (!doc.result || ["queued", "processing", "failed"].includes(doc.status)) {
+    results.append(element("p", doc.error || "Les données extraites s’afficheront à la fin du traitement.", doc.error ? "notice error" : "hint"));
     return;
   }
-  if (doc.result.issues?.length) {
+  const modelsRun = [...new Set((doc.result.pages || []).flatMap((page) => page.models_run || []))];
+  if (modelsRun.length) results.append(element("p", "Modèles exécutés · " + modelsRun.join(", "), "hint"));
+  const reviewIssues = (doc.result.issues || []).flatMap((issue) => {
+    const legacy = issue.match(/^Champ manquant · (\w+)$/);
+    if (!legacy) return [issue];
+    if (["total", "currency"].includes(legacy[1])) {
+      return [labels[legacy[1]] + " à renseigner pour vérifier la facture"];
+    }
+    return [];
+  });
+  if (reviewIssues.length) {
     const issues = element("div", undefined, "issues");
     const list = element("ul");
-    for (const issue of doc.result.issues) list.append(element("li", issue));
+    for (const issue of reviewIssues) list.append(element("li", issue));
     issues.append(element("strong", "Points à vérifier"), list);
-    content.append(issues);
+    results.append(issues);
   }
-  const grid = element("div", undefined, "review-grid");
-  grid.append(fieldsForm(doc), evidencePages(doc.result.pages || []));
-  content.append(grid);
+  results.append(action("Analyser dans l’assistant", "button solid", () => analyzeDocument(doc.id)));
+  if (doc.result.kind === "financial_statement") {
+    results.append(statementForm(doc));
+  } else {
+    results.append(fieldsForm(doc));
+  }
+  results.append(evidencePages(doc.result.pages || []));
   if (targetPage != null) showPage(targetPage);
 }
 
@@ -349,7 +711,10 @@ async function ask(event) {
   try {
     const reply = await api("/api/assistant", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, history: history.slice(-8) })
+      body: JSON.stringify({
+        question, history: history.slice(-8),
+        filters: $("assistant-statement").value ? { id: Number($("assistant-statement").value) } : {}
+      })
     });
     if (typeof reply?.answer !== "string") throw new Error("La réponse reçue est invalide.");
     chatMessage("user", question);
@@ -371,6 +736,22 @@ async function ask(event) {
 $("mode").addEventListener("change", () => { $("mode-hint").textContent = modeHints[$("mode").value]; });
 $("browse").addEventListener("click", () => $("files").click());
 $("files").addEventListener("change", () => upload($("files").files));
+async function loadDemo(event) {
+  const button = event.currentTarget;
+  const file = button.dataset.demo;
+  button.disabled = true;
+  try {
+    const response = await fetch("/static/" + file);
+    if (!response.ok) throw new Error("Le document exemple est indisponible.");
+    const blob = await response.blob();
+    await upload([new File([blob], file, { type: blob.type })]);
+  } catch (err) {
+    notice("upload-notice", err.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+for (const button of document.querySelectorAll("[data-demo]")) button.addEventListener("click", loadDemo);
 for (const type of ["dragover", "drop"]) {
   $("dropzone").addEventListener(type, (event) => {
     event.preventDefault();
@@ -385,6 +766,14 @@ $("next").addEventListener("click", () => { offset += pageSize; loadList(); });
 $("close-review").addEventListener("click", closeReview);
 $("review").addEventListener("cancel", (event) => { event.preventDefault(); closeReview(); });
 $("ask-form").addEventListener("submit", ask);
+for (const button of $("assistant-examples").querySelectorAll("[data-question]")) {
+  button.addEventListener("click", () => {
+    if (submitting) return;
+    $("question").value = button.dataset.question;
+    $("ask-form").requestSubmit();
+  });
+}
+$("assistant-statement").addEventListener("change", () => { history = []; });
 $("new-chat").addEventListener("click", () => {
   history = [];
   $("messages").replaceChildren();

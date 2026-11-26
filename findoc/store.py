@@ -66,6 +66,8 @@ def initialize():
         CREATE INDEX IF NOT EXISTS amounts ON documents(status,currency,supplier,issued);
         CREATE TABLE IF NOT EXISTS annotations(id INTEGER PRIMARY KEY, doc_id INTEGER, version INTEGER,
           created TEXT DEFAULT CURRENT_TIMESTAMP, fields TEXT, prior_fields TEXT, UNIQUE(doc_id,version));
+        CREATE TABLE IF NOT EXISTS statement_annotations(doc_id INTEGER, version INTEGER,
+          created TEXT DEFAULT CURRENT_TIMESTAMP, tables_json TEXT, prior_tables_json TEXT, PRIMARY KEY(doc_id,version));
         CREATE VIRTUAL TABLE IF NOT EXISTS pages USING fts5(doc_id UNINDEXED, page UNINDEXED, body);
         CREATE TABLE IF NOT EXISTS embeddings(model TEXT, fingerprint TEXT, vector BLOB,
           PRIMARY KEY(model,fingerprint));
@@ -132,6 +134,24 @@ def cached_ocr(identity, number, image, preprocess):
     return image, page
 
 
+def reprocess(doc_id, version):
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute(
+            "SELECT status,version FROM documents WHERE id=?", (doc_id,)
+        ).fetchone()
+        if not row:
+            raise KeyError(doc_id)
+        if row["version"] != version or row["status"] not in {"review", "failed"}:
+            raise RuntimeError(
+                "Seuls les documents à vérifier ou en échec peuvent être relancés. Rechargez le document."
+            )
+        c.execute(
+            "UPDATE documents SET status='queued',error=NULL,version=version+1 WHERE id=?",
+            (doc_id,),
+        )
+
+
 def work_once():
     from findoc.pipeline import process
 
@@ -153,41 +173,13 @@ def work_once():
             del content
             result = process(path, job["mode"], cache_identity=job["digest"])
         with db() as c:
-            from findoc.risk import assess
-
-            f = result["fields"]
-            history = []
-            for hist in c.execute(
-                "SELECT issued,total_minor,result FROM documents WHERE status='verified' AND supplier=? AND currency=? AND issued<=? AND digest<>? GROUP BY digest",
-                (
-                    f.get("supplier"),
-                    f.get("currency"),
-                    f.get("date", ""),
-                    job["digest"],
-                ),
-            ):
-                history.append(
-                    (
-                        date.fromisoformat(hist[0]).toordinal(),
-                        hist[1] / 100,
-                        json.loads(hist[2])["fields"].get("invoice_number"),
-                    )
-                )
-            try:
-                result["risk"] = assess(f, history)
-                if result["risk"].get("flagged"):
-                    result["issues"].append(
-                        "Signal de reconstruction à examiner · "
-                        + result["risk"]["largest_residual"]
-                    )
-                if "duplicate_number" in result["risk"]["signals"]:
-                    result["issues"].append("Numéro déjà utilisé pour ce fournisseur")
-            except (ImportError, ValueError, RuntimeError, OSError):
-                result["issues"].append("Détecteur d’anomalies optionnel indisponible")
+            if result.get("kind") != "financial_statement":
+                append_invoice_risk(c, result, job["digest"])
             c.execute(
                 "UPDATE documents SET result=?,status='review',version=version+1 WHERE id=?",
                 (json.dumps(result, ensure_ascii=False), job["id"]),
             )
+            c.execute("DELETE FROM pages WHERE doc_id=?", (job["id"],))
             c.executemany(
                 "INSERT INTO pages(doc_id,page,body) VALUES(?,?,?)",
                 [(job["id"], p["page"], p["text"]) for p in result["pages"]],
@@ -201,15 +193,66 @@ def work_once():
     return True
 
 
+def append_invoice_risk(conn, result, fingerprint):
+    from findoc.risk import assess
+
+    fields = result["fields"]
+    history = [
+        (
+            date.fromisoformat(row[0]).toordinal(),
+            row[1] / 100,
+            json.loads(row[2])["fields"].get("invoice_number"),
+        )
+        for row in conn.execute(
+            "SELECT issued,total_minor,result FROM documents WHERE status='verified' AND supplier=? AND currency=? AND issued<=? AND digest<>? GROUP BY digest",
+            (
+                fields.get("supplier"),
+                fields.get("currency"),
+                fields.get("date", ""),
+                fingerprint,
+            ),
+        )
+    ]
+    try:
+        result["risk"] = assess(fields, history)
+        if result["risk"].get("flagged"):
+            result["issues"].append(
+                "Signal de reconstruction à examiner · "
+                + result["risk"]["largest_residual"]
+            )
+        if "duplicate_number" in result["risk"]["signals"]:
+            result["issues"].append("Numéro déjà utilisé pour ce fournisseur")
+    except (ImportError, ValueError, RuntimeError, OSError):
+        result["issues"].append("Détecteur d’anomalies optionnel indisponible")
+
+
+def media_type(header):
+    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return "image/webp"
+    for signature, mime in (
+        (b"%PDF-", "application/pdf"),
+        (b"\x89PNG\r\n\x1a\n", "image/png"),
+        (b"\xff\xd8\xff", "image/jpeg"),
+        (b"II*\x00", "image/tiff"),
+        (b"MM\x00*", "image/tiff"),
+    ):
+        if header.startswith(signature):
+            return mime
+    return "application/octet-stream"
+
+
 def one(doc_id):
     with db() as c:
         row = c.execute(
-            "SELECT id,name,mode,status,version,created,result,error FROM documents WHERE id=?",
+            "SELECT d.id,d.name,d.mode,d.status,d.version,d.created,d.result,d.error, "
+            "substr(u.content, 1, 12) AS header FROM documents d "
+            "JOIN uploads u ON u.digest=d.digest WHERE d.id=?",
             (doc_id,),
         ).fetchone()
     if not row:
         raise KeyError(doc_id)
     obj = dict(row)
+    obj["media_type"] = media_type(obj.pop("header"))
     obj["result"] = json.loads(obj["result"]) if obj["result"] else None
     return obj
 
@@ -226,17 +269,18 @@ def listing(offset, limit):
         }
 
 
-def verify(doc_id, fields, version):
-    if (
-        not isinstance(fields, dict)
-        or set(fields) - set(FIELDS)
-        or any(not isinstance(v, str) or len(v) > 512 for v in fields.values())
-    ):
-        raise ValueError("Schéma des champs invalide")
-    fields = {k: canonical(k, v) for k, v in fields.items() if v.strip()}
-    issues = validate(fields)
-    if issues:
-        raise ValueError(" · ".join(issues))
+def original(doc_id):
+    with db() as c:
+        row = c.execute(
+            "SELECT u.content FROM documents d JOIN uploads u ON u.digest=d.digest WHERE d.id=?",
+            (doc_id,),
+        ).fetchone()
+    if row is None:
+        raise KeyError(doc_id)
+    return row["content"]
+
+
+def verify(doc_id, fields, version, tables=None):
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         row = c.execute(
@@ -249,11 +293,38 @@ def verify(doc_id, fields, version):
                 "La version du document a changé. Rechargez le document."
             )
         res = json.loads(row["result"])
+        if res.get("kind") == "financial_statement":
+            from findoc.statements import review_tables, statement_issues
+
+            reviewed = review_tables(res["tables"], tables)
+            c.execute(
+                "INSERT INTO statement_annotations(doc_id,version,tables_json,prior_tables_json) VALUES(?,?,?,?)",
+                (doc_id, version + 1, json.dumps(reviewed), json.dumps(res["tables"])),
+            )
+            res.update(tables=reviewed, issues=statement_issues(reviewed))
+            c.execute(
+                "UPDATE documents SET status='verified',version=version+1,result=?,total_minor=NULL,currency=NULL,supplier=NULL,issued=NULL WHERE id=?",
+                (json.dumps(res), doc_id),
+            )
+            return
+        if (
+            not isinstance(fields, dict)
+            or set(fields) - set(FIELDS)
+            or any(not isinstance(v, str) or len(v) > 512 for v in fields.values())
+        ):
+            raise ValueError("Schéma des champs invalide")
+        fields = {k: canonical(k, v) for k, v in fields.items() if v.strip()}
+        issues = validate(fields)
+        if issues:
+            raise ValueError(" · ".join(issues))
         c.execute(
             "INSERT INTO annotations(doc_id,version,fields,prior_fields) VALUES(?,?,?,?)",
             (doc_id, version + 1, json.dumps(fields), json.dumps(res["fields"])),
         )
         res["extraction_issues"] = res.get("extraction_issues", res["issues"])
+        for field, source in list(res.get("sources", {}).items()):
+            if source.get("formula") and res["fields"].get(field) != fields.get(field):
+                del res["sources"][field]
         res.update(fields=fields, issues=[])
         c.execute(
             "UPDATE documents SET status='verified',version=version+1,result=?,total_minor=?,currency=?,supplier=?,issued=? WHERE id=?",
@@ -261,8 +332,8 @@ def verify(doc_id, fields, version):
                 json.dumps(res),
                 int(money(fields["total"]) * 100),
                 fields["currency"],
-                fields["supplier"],
-                fields["date"],
+                fields.get("supplier"),
+                fields.get("date"),
                 doc_id,
             ),
         )

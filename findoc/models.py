@@ -204,8 +204,13 @@ def infer_loaded(
         return result
 
 
-def infer(directory, kind, image, ocr):
-    device = os.getenv("FINDOC_DEVICE", "cpu")
+def infer(directory, kind, image, ocr, device=None):
+    if device is None:
+        device = (
+            "cpu"
+            if kind in {"layout-ort", "layout-int8"}
+            else os.getenv("FINDOC_DEVICE", "cpu")
+        )
     with MODEL_LOCK:
         p, m = load_model(str(Path(directory).resolve()), kind, device)
         return infer_loaded(p, m, kind, image, ocr, device)

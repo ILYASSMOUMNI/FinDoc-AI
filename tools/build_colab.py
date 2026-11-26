@@ -62,7 +62,7 @@ STAGES = [
     (
         "model_export_and_optimization",
         "Export ONNX et mesure CPU",
-        "Après 09 sur validation. Choisir explicitement un modèle LayoutLMv3 et conserver sa référence originale. Exécuter PyTorch, ONNX Runtime et INT8 dans des processus CPU distincts sur les mêmes pages. Reprendre ces mesures sur le PC Windows avant promotion.",
+        "Après 09 sur validation. Sélectionner le modèle LayoutLMv3 au meilleur micro-F1 des champs dans le régime choisi, ou indiquer explicitement un autre candidat. Conserver sa référence originale et mesurer PyTorch, ONNX Runtime et INT8 sur les mêmes pages.",
     ),
 ]
 
@@ -119,7 +119,25 @@ OPTIONS = {
     7: "CONFIG.update(epochs=60, split='validation', final_frozen=False)",
     8: "CONFIG.update(split='validation', final_frozen=False, gpu=True)",
     9: "CONFIG.update(compare_engines=['tesseract','academic','paddle'], compare_models=['layout-base','layout-large','donut'], compare_regimes=['mixed'], ocr='tesseract', routing_policies={}, split='validation', final_frozen=False)\nCONFIG.update(rag_benchmark=False, rag_models=['intfloat/multilingual-e5-small','BAAI/bge-m3'], reranker='BAAI/bge-reranker-v2-m3')",
-    10: "CONFIG.update(selected_model=None, regime='mixed', ocr='tesseract', split='validation', final_frozen=False)\nif CONFIG['selected_model'] not in ('layout-base','layout-large'):\n    raise ValueError('Renseignez selected_model après lecture de la comparaison 09.')",
+    10: """CONFIG.update(selected_model=None, regime='mixed', ocr='tesseract', split='validation', final_frozen=False)
+# Indiquer 'layout-base' ou 'layout-large' pour choisir manuellement.
+if CONFIG['selected_model'] is None:
+    comparison_path = HOME/'experiments'/DATASET/RUN_ID/'09'/'validation'/'comparison.json'
+    if not comparison_path.is_file():
+        raise FileNotFoundError(f'Exécutez le carnet 09 sur validation. Rapport attendu : {comparison_path}')
+    scores = json.loads(comparison_path.read_text(encoding='utf8'))['models']
+    candidates = {}
+    for name in ('layout-base', 'layout-large'):
+        metrics = scores.get(f"{name}-{CONFIG['regime']}", {})
+        if isinstance(metrics.get('f1'), (int, float)):
+            candidates[name] = metrics['f1']
+    if not candidates:
+        raise ValueError(f"Aucun candidat LayoutLMv3 avec un F1 mesuré pour le régime {CONFIG['regime']}.")
+    CONFIG['selected_model'] = max(candidates, key=candidates.get)
+    print(f"Modèle retenu sur validation (micro-F1) : {CONFIG['selected_model']} ({candidates[CONFIG['selected_model']]:.4f})")
+elif CONFIG['selected_model'] not in ('layout-base', 'layout-large'):
+    raise ValueError("selected_model doit être 'layout-base' ou 'layout-large'.")
+""",
 }
 
 
@@ -183,7 +201,13 @@ def pip(*args):
         packages += "cmd('apt-get','-qq','update')\ncmd('apt-get','-qq','install','-y','fonts-dejavu-core','libgl1','libgomp1','tesseract-ocr','tesseract-ocr-fra','tesseract-ocr-eng','tesseract-ocr-ara','tesseract-ocr-ind','tesseract-ocr-msa')\n"
     packages += "pip('numpy==1.26.4','Pillow==11.3.0','opencv-python-headless==4.10.0.84','pypdfium2==4.30.1','psutil==6.1.1','matplotlib==3.9.4','rapidfuzz==3.12.2')\n"
     if paddle:
-        packages += "pip('paddlepaddle-gpu==3.2.1','--index-url','https://www.paddlepaddle.org.cn/packages/stable/cu126/')\npip('paddleocr[doc-parser]==3.3.2','paddlex[ocr]==3.3.10','nvidia-ml-py')\n"
+        packages += "pip('paddlepaddle-gpu==3.2.1','--index-url','https://www.paddlepaddle.org.cn/packages/stable/cu126/')\n"
+        vlm_pins = (
+            ",'numpy==1.26.4','sentencepiece==0.2.0','protobuf==6.33.6'"
+            if stage == 8
+            else ""
+        )
+        packages += f"pip('paddleocr[doc-parser]==3.3.2','paddlex[ocr]==3.3.10','nvidia-ml-py'{vlm_pins})\n"
         if stage == 8:
             packages += "pip('https://paddle-whl.bj.bcebos.com/nightly/cu126/safetensors/safetensors-0.6.2.dev0-cp38-abi3-linux_x86_64.whl')\n"
     elif stage == 1:
@@ -204,6 +228,8 @@ if not ready.is_file():
     code += "if shutil.which('nvidia-smi'): cmd('nvidia-smi','--query-gpu=name,memory.total,driver_version','--format=csv',show=True)\nelse: print('CPU')\n"
     if stage == 2:
         code += "cmd(PY,'-m','research.paddle_compat')\n"
+    if stage == 8:
+        code += """cmd(PY,'-c','import numpy as np; from sentencepiece import sentencepiece_model_pb2; sentencepiece_model_pb2.ModelProto(); assert np.__version__ == "1.26.4"; print("PaddleOCR-VL: NumPy", np.__version__, "and tokenizer OK")',show=True)\n"""
     return code
 
 

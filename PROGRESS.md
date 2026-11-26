@@ -56,3 +56,17 @@ Carnet 04 : le modèle LayoutLMv3 Large de Transformers 4.49 refuse le gradient 
 Les onze fichiers passent la validation du format Jupyter et de l’archive source. Les essais locaux ont exécuté la génération et l’assemblage synthétiques, Tesseract, les entraînements miniatures Base, Large et Donut avec MLflow, une reprise de 04, un essai Optuna, la détection d’anomalies, la comparaison validation et test, ainsi que l’export ONNX et la mesure INT8. Le carnet 00 a été vérifié pour le cas sans CUDA. Le rapport 08 a été testé avec une sortie VLM simulée. Les poids complets, PaddleOCR, PP-StructureV3 et PaddleOCR-VL sur A100, ainsi que les téléchargements des corpus publics depuis Colab, restent à vérifier avec le runtime de l’utilisateur.
 
 Les carnets de cette livraison chargent le ZIP par version d’interface. Les corrections compatibles se déploient désormais en remplaçant uniquement ce ZIP dans Drive. Les résultats existants sont réutilisés après vérification. La reprise OCR conserve les pages partielles complètes compatibles. [Instructions de reprise](COLAB_GUIDE.md)
+
+Le retour Colab du carnet 08 montre que les poids ont été téléchargés avant l’échec du tokenizer. Le code généré de SentencePiece demandait Protobuf 7.36.1, tandis que le runtime chargeait 6.33.4. Le ZIP épingle SentencePiece 0.2.0 et Protobuf 6.33.6 pour 08 et vérifie le chargement de son schéma avant l’inférence. Compatibilité vérifiée localement. Reprise GPU à confirmer.
+
+Le journal suivant confirme que la correction Protobuf et le chargement des poids ont réussi. L’inférence révèle le problème de conversion scalaire suivi dans PaddleOCR #17597. Le carnet 08 fixe NumPy à 1.26.4 lors de la résolution conjointe des dépendances Paddle et vérifie la version chargée. Le benchmark GPU reste à relancer.
+
+## Résultats Colab constatés le 26 novembre 2026
+
+Le benchmark PaddleOCR-VL du carnet 08 a produit son rapport sur les 230 pages de validation. Le carnet 09 a publié la comparaison de validation et le carnet 10 a exporté et mesuré LayoutLMv3 Large avec ONNX et INT8. Sur validation, PaddleOCR présente le meilleur micro-F1 global des champs parmi les modèles évalués dans le carnet 09 (0,9016) et Donut la meilleure exactitude numérique (88,79 %). Le carnet 08 relève 70,55 % d’exactitude numérique pour PaddleOCR-VL, avec une latence médiane de 7,57 s par page.
+
+Pour LayoutLMv3 Large, INT8 atteint 0,7672 de micro-F1 contre 0,7677 pour PyTorch, avec une latence médiane de 1,22 s contre 2,00 s dans les mesures CPU de Colab. Les poids d’origine restent la référence. [Comparaison 09](https://drive.google.com/file/d/1QEHQfK3gYKp6xWuMYNpxXZm-CReqSyGZ/view) · [Comparaison 10](https://drive.google.com/file/d/1Sj1JzcTJGcaC-7mfLeONG46DfYA3mAY_/view)
+
+L’évaluation finale reste à exécuter sur les 230 pages réservées au test, dont 100 reçus CORD réels et 130 pages synthétiques. Garder les paramètres et les poids actuels pour cette mesure. Les résultats CORD et les résultats synthétiques doivent rester lisibles séparément dans l’interprétation. Les mesures CPU sur le poste cible et la revue de licence restent nécessaires avant la promotion.
+
+Le véritable export Colab LayoutLMv3 Large INT8 est installé sur le poste Windows en mode **Haute précision**, avec son graphe et son processeur vérifiés contre le manifeste du carnet 10. Un essai local isolé a confirmé l’exécution du modèle dans la file applicative, la présence de sa trace par page et l’ajout du montant de 120,00 MAD au total SQL après revue humaine. L’évaluation sur la partition finale reste ouverte.

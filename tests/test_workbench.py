@@ -16,14 +16,14 @@ from research.evaluate import fit_calibration
 TEXT = "Supplier : Atlas SARL\nCustomer : Buyer\nInvoice No : MA-42\nInvoice date : 2024-10-02\nCurrency : MAD\nSubtotal : 100.00\nVAT : 20.00\nGrand total : 120.00\nPayment terms : 30 days"
 
 
-def pdf_bytes():
+def pdf_bytes(text=TEXT):
     # A self-contained native text-layer PDF. Offsets are computed from actual bytes.
     output = io.BytesIO()
     output.write(b"%PDF-1.4\n")
     offsets = [0]
     stream = (
         "BT /F 13 Tf 45 700 Td 23 TL "
-        + " T* ".join("(" + line + ") Tj" for line in TEXT.splitlines())
+        + " T* ".join("(" + line + ") Tj" for line in text.splitlines())
         + " ET"
     )
     objs = [
@@ -80,9 +80,23 @@ class Workbench(unittest.TestCase):
             self.assertEqual(r["result"]["fields"]["total"], "120.00")
             self.assertFalse(ask("total des factures en MAD")["citations"])
             self.assertFalse(ask("TVA de la facture MA-42")["citations"])
+            store.reprocess(i, r["version"])
+            with self.assertRaises(RuntimeError):
+                store.reprocess(i, r["version"])
+            self.assertTrue(store.work_once())
+            r = store.one(i)
+            with store.db() as conn:
+                self.assertEqual(
+                    conn.execute(
+                        "SELECT count(*) FROM pages WHERE doc_id=?", (i,)
+                    ).fetchone()[0],
+                    1,
+                )
             store.verify(i, r["result"]["fields"], r["version"])
             with self.assertRaises(RuntimeError):
                 store.verify(i, r["result"]["fields"], r["version"])
+            with self.assertRaises(RuntimeError):
+                store.reprocess(i, store.one(i)["version"])
             self.assertIn("120.00 MAD", ask("total des factures en MAD")["answer"])
             self.assertEqual(ask("TVA de la facture MA-42")["answer"], "20.00 MAD")
             self.assertEqual(ask("Atlas SARL")["citations"][0]["page"], 1)
@@ -91,6 +105,249 @@ class Workbench(unittest.TestCase):
             r = store.one(j)
             store.verify(j, r["result"]["fields"], r["version"])
             self.assertIn("(1 facture(s))", ask("total des factures en MAD")["answer"])
+
+    def test_invoice_with_optional_fields_missing(self):
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, FINDOC_HOME=root),
+        ):
+            store.initialize()
+            data = pdf_bytes("Invoice No : MA-51\nGrand total : 120.00\nCurrency : MAD")
+            i = store.submit("facture-simple.pdf", "fast", data)
+            self.assertTrue(store.work_once())
+            doc = store.one(i)
+            self.assertEqual(doc["status"], "review", doc["error"])
+            fields = {"invoice_number": "MA-51", "total": "120.00", "currency": "MAD"}
+            self.assertEqual(doc["result"]["fields"], fields)
+            self.assertFalse(
+                any("Champ manquant" in s for s in doc["result"]["issues"])
+            )
+            for edits, message in (
+                ({"currency": ""}, "Devise à renseigner"),
+                ({"total": ""}, "Total TTC à renseigner"),
+                ({"date": "inconnue"}, "Date invalide"),
+                ({"subtotal": "100.00", "vat": "10.00"}, "Le total TTC diffère"),
+            ):
+                with self.assertRaisesRegex(ValueError, message):
+                    store.verify(i, fields | edits, doc["version"])
+            store.verify(i, fields, doc["version"])
+            self.assertEqual(store.one(i)["result"]["fields"], fields)
+            self.assertEqual(ask("Total de la facture MA-51")["answer"], "120.00 MAD")
+            vat = ask("TVA de la facture MA-51")
+            self.assertIn("absent de la fiche", vat["answer"])
+            self.assertEqual(vat["citations"][0]["id"], i)
+            self.assertIn("120.00 MAD", ask("total des factures en MAD")["answer"])
+            minimal = {"total": "120.00", "currency": "MAD"}
+            store.verify(i, minimal, store.one(i)["version"])
+            self.assertEqual(store.one(i)["result"]["fields"], minimal)
+
+            other = store.submit(
+                "programme.pdf", "fast", pdf_bytes("Atelier botanique")
+            )
+            self.assertTrue(store.work_once())
+            self.assertEqual(store.one(other)["result"]["fields"], {})
+            self.assertEqual(ask("Atelier botanique")["citations"][0]["id"], other)
+            from findoc.statement_qa import options
+
+            self.assertEqual({doc["id"] for doc in options()}, {i, other})
+            self.assertIn(
+                "Atelier botanique",
+                ask("Résume ce document", filters={"id": other})["answer"],
+            )
+            self.assertIn(
+                "120.00", ask("Résume ce document", filters={"id": i})["answer"]
+            )
+
+    def test_invoice_completion(self):
+        from urllib.error import HTTPError
+
+        from findoc.invoice_completion import calculated_amount, complete, groq_key
+
+        with tempfile.TemporaryDirectory() as root:
+            env_file = Path(root) / ".env"
+            with (
+                patch("findoc.invoice_completion.ENV_FILE", env_file),
+                patch.dict(os.environ, GROQ_API_KEY="test-environment-key"),
+            ):
+                self.assertEqual(groq_key(), "test-environment-key")
+                env_file.write_text(
+                    'GROQ_API_KEY="test-file-key"\n', encoding="utf-8-sig"
+                )
+                self.assertEqual(groq_key(), "test-file-key")
+                with patch(
+                    "findoc.invoice_completion.urlopen",
+                    side_effect=HTTPError(
+                        "https://api.groq.com", 401, "Unauthorized", {}, None
+                    ),
+                ):
+                    result = complete({}, [{"page": 1, "text": "Invoice"}], True)
+                self.assertIn("clé API", result["warning"])
+                self.assertNotIn("test-file-key", result["warning"])
+
+        self.assertEqual(
+            calculated_amount({"total": "12.00", "subtotal": "12.00"})["vat"]["value"],
+            "0.00",
+        )
+        self.assertEqual(calculated_amount({"total": "10.00", "subtotal": "12.00"}), {})
+        fields = {"subtotal": "100.15", "currency": "MAD"}
+        pages = [
+            {
+                "page": 3,
+                "text": "Fournisseur : Atlas SARL\nTaxe appliquée : 20.03\nTVA 20%",
+            }
+        ]
+        mock_completion = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "supplier": {"line": 0, "value": "Atlas SARL"},
+                                "vat": {"line": 1, "value": "20.03"},
+                                "total": {"line": 2, "value": "20"},
+                                "currency": {"line": 0, "value": "EUR"},
+                                "invoice_number": {"line": 0, "value": "MA-51"},
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+        with (
+            patch.dict(os.environ, GROQ_API_KEY="dummy"),
+            patch(
+                "findoc.invoice_completion.urlopen",
+                return_value=io.BytesIO(json.dumps(mock_completion).encode()),
+            ) as request,
+        ):
+            self.assertEqual(complete(fields, pages, False)["suggestions"], {})
+            request.assert_not_called()
+            result = complete(fields, pages, True)
+            request.assert_called_once()
+            self.assertEqual(
+                request.call_args.args[0].get_header("User-agent"), "FinDoc-AI/0.1"
+            )
+        self.assertEqual(
+            result["suggestions"],
+            {
+                "supplier": {"value": "Atlas SARL", "page": 3, "engine": "Groq"},
+                "vat": {"value": "20.03", "page": 3, "engine": "Groq"},
+                "total": {"value": "120.18", "formula": "HT + TVA"},
+            },
+        )
+        self.assertIn("Groq n’a pas pu confirmer", result["diagnosis"])
+        self.assertIn("numéro de facture", result["diagnosis"])
+        self.assertNotIn("total TTC", result["diagnosis"])
+        with patch("findoc.invoice_completion.urlopen") as request:
+            result = complete({}, [{"page": 1, "text": "  "}], True)
+            request.assert_not_called()
+            self.assertIn("Aucun texte source exploitable", result["diagnosis"])
+        result = complete({"subtotal": "100.15"}, pages, False)
+        self.assertIn("base taxable", result["diagnosis"])
+        self.assertIn("Pour calculer le total TTC", result["diagnosis"])
+        table = "Item Qty Price VAT % Amount\nDelivery 1 12.00 10 12.00\nSupplies 2 5.25 20 10.50"
+        first = {"page": 1, "text": "INVOICE 1/2\n" + table}
+        result = complete({}, [first], False)
+        self.assertFalse(result["suggestions"])
+        self.assertIn("Page(s) manquante(s) : 2", result["diagnosis"])
+        self.assertIn("TTC 25.80", result["diagnosis"])
+        second = {"page": 2, "text": "INVOICE 2/2\n" + table}
+        result = complete({}, [first, second], False)
+        self.assertEqual(
+            {k: v["value"] for k, v in result["suggestions"].items()},
+            {
+                "subtotal": "45.00",
+                "vat": "6.60",
+                "total": "51.60",
+            },
+        )
+        result = complete({"total": "55.00"}, [first, second], False)
+        self.assertFalse(result["suggestions"])
+        self.assertIn("diffère des montants", result["diagnosis"])
+        result = complete(
+            {"subtotal": "45.00", "vat": "6.60", "total": "55.00"},
+            [first, second],
+            False,
+        )
+        self.assertEqual(result["suggestions"]["total"]["value"], "51.60")
+        self.assertEqual(result["suggestions"]["total"]["original_value"], "55.00")
+        prices = [{"page": 1, "text": "Prix : 200\nPrix : 100"}]
+        self.assertEqual(
+            complete({}, prices, False)["suggestions"]["total"]["value"], "300.00"
+        )
+        self.assertFalse(
+            complete(
+                {}, [{"page": 1, "text": prices[0]["text"] + "\nRemise : 10"}], False
+            )["suggestions"]
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, FINDOC_HOME=root),
+        ):
+            store.initialize()
+            doc_id = store.submit(
+                "invoice.pdf",
+                "fast",
+                pdf_bytes(TEXT.replace("Grand total : 120.00\n", "")),
+            )
+            self.assertTrue(store.work_once())
+            doc = store.one(doc_id)
+            self.assertEqual(doc["status"], "review", doc["error"])
+            self.assertEqual(doc["result"]["fields"]["total"], "120.00")
+            self.assertEqual(doc["result"]["sources"]["total"]["formula"], "HT + TVA")
+            doc_id = store.submit(
+                "prices.pdf",
+                "fast",
+                pdf_bytes(
+                    "Invoice document\nCurrency : MAD\nPrix : 200\nPrix : 100\nGrand total : 355.00"
+                ),
+            )
+            self.assertTrue(store.work_once())
+            draft = store.one(doc_id)["result"]
+            self.assertEqual(draft["fields"]["total"], "300.00")
+            self.assertEqual(draft["sources"]["total"]["original_value"], "355.00")
+
+    def test_original_before_extraction(self):
+        from types import SimpleNamespace
+
+        from PIL import Image
+        from findoc.server import Handler
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, FINDOC_HOME=root),
+        ):
+            store.initialize()
+            image = io.BytesIO()
+            Image.new("RGB", (20, 20), "white").save(image, format="TIFF")
+            for content, media in (
+                (pdf_bytes(), "application/pdf"),
+                (image.getvalue(), "image/tiff"),
+            ):
+                doc_id = store.submit("upload", "fast", content)
+                doc = store.one(doc_id)
+                self.assertEqual(doc["status"], "queued")
+                self.assertEqual(doc["media_type"], media)
+                handler = Handler.__new__(Handler)
+                handler.command = "GET"
+                handler.headers = {"Host": "localhost"}
+                handler.server = SimpleNamespace(
+                    allowed_hosts={"localhost"}, token=None
+                )
+                handler.path = f"/api/documents/{doc_id}/source"
+                with patch.object(handler, "reply") as reply:
+                    handler.dispatch()
+                    reply.assert_called_once_with(200, content, media)
+                handler.path = f"/api/documents/{doc_id}/image-preview"
+                with patch.object(handler, "reply") as reply:
+                    handler.dispatch()
+                    status, data, mime = reply.call_args.args
+                self.assertEqual((status, mime), (200, "image/png"))
+                with Image.open(io.BytesIO(data)) as preview:
+                    if media == "image/tiff":
+                        self.assertEqual(preview.size, (20, 20))
+                    else:
+                        self.assertEqual(reply.call_args.kwargs["page_count"], 1)
 
     def test_integrity_and_calibration(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,6 +360,97 @@ class Workbench(unittest.TestCase):
                 validate_bundle(tmp)
         with self.assertRaises(ValueError):
             fit_calibration([dict(split="test")], [])
+
+    def test_statement_periods_review_and_invoice_isolation(self):
+        from findoc.statements import export_csv, parse_amount
+
+        pdf = (
+            Path(__file__).resolve().parents[1]
+            / "findoc/static/etats-financiers-demo.pdf"
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, FINDOC_HOME=root),
+        ):
+            store.initialize()
+            doc_id = store.submit(pdf.name, "high", pdf.read_bytes())
+            self.assertTrue(store.work_once())
+            doc = store.one(doc_id)
+            self.assertEqual(doc["status"], "review", doc["error"])
+            result = doc["result"]
+            self.assertEqual(result["kind"], "financial_statement")
+            tables = result["tables"]
+            self.assertEqual(
+                [t["kind"] for t in tables],
+                ["balance_sheet", "income_statement", "cash_flow"],
+            )
+            self.assertTrue(
+                all(
+                    t["periods"] == ["2025", "2024"] and t["scale"] == 1000
+                    for t in tables
+                )
+            )
+            self.assertEqual([len(t["rows"]) for t in tables], [11, 9, 8])
+            answer = ask(
+                "Compare le chiffre d’affaires 2025 et 2024", filters={"id": doc_id}
+            )
+            self.assertIn("100 000,00 MAD (12,82 %)", answer["answer"])
+            self.assertIn("extraction à vérifier", answer["answer"])
+            self.assertEqual([p["page"] for p in answer["citations"]], [2])
+            answer = ask("Calcule la marge nette en 2025", filters={"id": doc_id})
+            self.assertIn("5,14 %", answer["answer"])
+            answer = ask("Le bilan 2025 est-il équilibré ?", filters={"id": doc_id})
+            self.assertIn("600 000,00 MAD", answer["answer"])
+            self.assertEqual([p["page"] for p in answer["citations"]], [1])
+            answer = ask(
+                "Et en 2024 ?",
+                [{"role": "user", "content": "What is net income in 2025?"}],
+                {"id": doc_id},
+            )
+            self.assertIn("36 000,00 MAD", answer["answer"])
+            cash = next(
+                r for r in tables[2]["rows"] if r["label"] == "Produits de cession"
+            )
+            self.assertEqual(
+                cash["cells"],
+                [{"amount": None, "raw": "-"}, {"amount": "6.00", "raw": "6,00"}],
+            )
+            self.assertEqual(parse_amount("(1 234,50)"), "-1234.50")
+            changes = [
+                dict(
+                    currency=t["currency"],
+                    scale=t["scale"],
+                    periods=t["periods"],
+                    rows=[
+                        dict(
+                            origin=i,
+                            label=r["label"],
+                            section=r["section"],
+                            amounts=[c["amount"] or "" for c in r["cells"]],
+                        )
+                        for i, r in enumerate(t["rows"])
+                    ],
+                )
+                for t in tables
+            ]
+            with self.assertRaises(ValueError):
+                store.verify(doc_id, {}, doc["version"])
+            changes[0]["rows"][0]["amounts"][1] = "291,25"
+            store.verify(doc_id, None, doc["version"], changes)
+            verified = store.one(doc_id)
+            self.assertIn(
+                "valeurs vérifiées",
+                ask("Résume cet état financier", filters={"id": doc_id})["answer"],
+            )
+            self.assertEqual(verified["status"], "verified")
+            first = verified["result"]["tables"][0]["rows"][0]
+            self.assertEqual(first["cells"][1], {"amount": "291.25", "raw": "290,25"})
+            self.assertIn(
+                "Immobilisations;2024;291.25;MAD;1000",
+                export_csv(verified["result"]["tables"]).decode("utf-8-sig"),
+            )
+            self.assertEqual(ask("nombre de factures")["citations"], [])
+            self.assertEqual(store.original(doc_id), pdf.read_bytes())
 
     def test_notebooks_complete(self):
         import ast

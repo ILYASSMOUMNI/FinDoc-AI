@@ -7,7 +7,7 @@ from functools import lru_cache
 from decimal import Decimal
 import numpy as np
 from findoc.core import words
-from findoc.store import db
+from findoc.store import db, one
 
 
 @lru_cache(maxsize=2)
@@ -112,6 +112,40 @@ def retrieve(question, filters=None, k=5):
     return picked[:k]
 
 
+def document_summary(doc):
+    from findoc.invoice_completion import FIELD_LABELS
+
+    result = doc["result"]
+    fields = result.get("fields", {})
+    status = "Vérifié" if doc["status"] == "verified" else "Extraction à vérifier"
+    lines = [f"{doc['name']} · {status}"]
+    pages = set()
+    if fields:
+        for key, label in FIELD_LABELS.items():
+            if not fields.get(key):
+                continue
+            lines.append(f"{label.capitalize()} · {fields[key]}")
+            page = result.get("sources", {}).get(key, {}).get("page")
+            if page is not None:
+                pages.add(page)
+        lines.extend(result.get("issues", ())[:3])
+    else:
+        for page in result["pages"][:3]:
+            text = " ".join(page["text"].split())
+            if text:
+                pages.add(page["page"])
+                lines.append(f"Page {page['page']} · {text[:240]}")
+        if not pages:
+            lines.append("Aucun texte lisible dans ce document.")
+    return {
+        "answer": "\n".join(lines),
+        "citations": [
+            dict(id=doc["id"], name=doc["name"], page=page)
+            for page in (sorted(pages) or [None])
+        ],
+    }
+
+
 def ask(question, history=(), filters=None):
     filters = filters or {}
     if not isinstance(filters, dict) or set(filters) - {"id", "supplier", "currency"}:
@@ -121,6 +155,19 @@ def ask(question, history=(), filters=None):
     question = question.strip()
     if not question or len(question) > 1500:
         raise ValueError("Question vide ou trop longue")
+    if filters.keys() == {"id"} and " ".join(words(question)) in {
+        "résume ce document",
+        "summarize this document",
+    }:
+        doc = one(filters["id"])
+        if doc["status"] not in {"review", "verified"} or not doc["result"]:
+            return {
+                "answer": "Le document est encore en cours de traitement.",
+                "citations": [],
+            }
+        if doc["result"].get("kind") != "financial_statement":
+            return document_summary(doc)
+        question = "Résume cet état financier"
     lookup = re.fullmatch(
         r"(?:(?:quel est le|quelle est la|what is the) )?(total ht|subtotal|tva|vat|total ttc|total) (?:de la facture|for invoice|of invoice) ([\w/-]+)\s*[?.!]?",
         question,
@@ -142,7 +189,7 @@ def ask(question, history=(), filters=None):
             if column in filters:
                 clauses.append(column + "=?")
                 params.append(filters[column])
-        sql = "WITH v AS (SELECT *,row_number() OVER(PARTITION BY digest ORDER BY id DESC) AS n FROM documents WHERE status='verified') "
+        sql = "WITH v AS (SELECT *,row_number() OVER(PARTITION BY digest ORDER BY id DESC) AS n FROM documents WHERE status='verified' AND total_minor IS NOT NULL) "
         with db() as c:
             matches = c.execute(
                 sql
@@ -161,8 +208,15 @@ def ask(question, history=(), filters=None):
                 else "Aucune facture vérifiée avec ce numéro.",
                 "citations": citations,
             }
+        match = matches[0]
+        if match["amount"] is None:
+            label = {"vat": "Le montant de TVA", "subtotal": "Le total HT"}[field]
+            return {
+                "answer": f"{label} est absent de la fiche vérifiée de cette facture.",
+                "citations": citations,
+            }
         return {
-            "answer": matches[0]["amount"] + " " + matches[0]["currency"],
+            "answer": f"{match['amount']} {match['currency']}",
             "citations": citations,
         }
     # Deliberately narrow aggregate grammar: unknown qualifiers must never silently broaden a sum.
@@ -182,7 +236,7 @@ def ask(question, history=(), filters=None):
                 where.append(key + "=?")
                 params.append(scoped[key])
         # Multiple extraction modes of the same file represent one invoice.
-        sql = "WITH v AS (SELECT *,row_number() OVER(PARTITION BY digest ORDER BY id DESC) AS n FROM documents WHERE status='verified') "
+        sql = "WITH v AS (SELECT *,row_number() OVER(PARTITION BY digest ORDER BY id DESC) AS n FROM documents WHERE status='verified' AND total_minor IS NOT NULL) "
         clause = " FROM v WHERE n=1 AND " + " AND ".join(where)
         with db() as c:
             line = c.execute(
@@ -211,6 +265,11 @@ def ask(question, history=(), filters=None):
             else "Aucune facture vérifiée pour cette sélection.",
             "citations": cited,
         }
+    from findoc.statement_qa import ask_statements
+
+    statement_answer = ask_statements(question, history, filters)
+    if statement_answer is not None:
+        return statement_answer
     if re.search(
         r"\b(total|combien|somme|montant|average|sum|count|how much|moyenne)\b",
         question,

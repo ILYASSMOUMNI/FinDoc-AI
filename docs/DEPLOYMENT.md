@@ -10,6 +10,15 @@ La commande `python -m findoc.server` ouvre un serveur HTTP mono-utilisateur sur
 
 ## Routage et modèle GPU
 
+Pour essayer le modèle INT8 sur Windows, récupérer `layout-int8.onnx`, `manifest.json` et le dossier `processor/` de l’export du carnet 10. Extraire ces éléments dans un même dossier, puis lancer ces commandes depuis le projet.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[int8]"
+.\.venv\Scripts\python.exe -m findoc.model_install "C:\chemin\layout-large-validation"
+```
+
+L’installation vérifie les empreintes du graphe et du processeur, exécute une inférence de contrôle, puis configure le modèle secondaire du mode **Haute précision** dans `FINDOC_HOME`. Les champs proposés restent soumis à la revue humaine. Le volet par page affiche les modèles exécutés. Relancer un serveur déjà ouvert avec une version antérieure du code pour charger cette intégration. Une stratégie explicitement fournie via `FINDOC_POLICY` est prioritaire.
+
 `FINDOC_POLICY` désigne un fichier JSON local. Les clés de `modes` sont `fast`, `balanced` et `high`. Chaque mode accepte `ocr` (`paddle` ou Tesseract par défaut), `language` pour Paddle et deux descriptions optionnelles `primary` et `secondary`. Une description comprend `kind` (`layout`, `donut`, `layout-ort`, `layout-int8`), `name` et `path`. Pour les modèles Hugging Face, le chemin désigne le sous-dossier `model/` de l’export validé. Pour ORT, il désigne le dossier 10 contenant le graphe et le processeur. Le secondaire est invoqué lorsque les champs requis ou la confiance calibrée le justifient. Les candidats génératifs sans confirmation OCR des montants sont signalés. Les désaccords sont consignés pour la revue.
 
 Un premier essai avancé sans poids affinés peut utiliser `{"modes":{"high":{"ocr":"paddle","language":"fr"}}}` avec l’environnement Paddle décrit dans OCR_MODELS.md. Le mode rapide évite l’essai de rehaussement de contraste. L’absence d’une calibration retourne une confiance inconnue. Le carnet 09 produit les seuils calculés par champ sur validation. L’absence d’une classe de rejet observable laisse le champ pour revue.

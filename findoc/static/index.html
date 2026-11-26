@@ -36,6 +36,10 @@
             <option value="high">Haute précision</option>
           </select></div>
           <p id="mode-hint" class="hint">Compromis entre précision et temps de traitement.</p>
+          <div class="demo-buttons">
+            <button class="button secondary" id="load-example" type="button" data-demo="facture-demo.jpg">Essayer une facture exemple</button>
+            <button class="button secondary" type="button" data-demo="etats-financiers-demo.pdf">Essayer un état financier</button>
+          </div>
         </div>
         <div id="dropzone" class="dropzone">
           <div class="paper-icon" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -62,8 +66,16 @@
         <div class="section-head"><h2>Conversation</h2><button type="button" class="button secondary" id="new-chat" hidden>Nouvelle conversation</button></div>
         <div id="messages" class="messages" role="log" aria-label="Messages"></div>
         <form id="ask-form">
+          <label for="assistant-statement">Document à analyser</label>
+          <div class="select-wrap"><select id="assistant-statement"><option value="">Tous les documents</option></select></div>
           <label for="question">Votre question</label>
-          <textarea id="question" rows="2" maxlength="1500" required placeholder="Que précisent les factures sur les modalités de paiement ?"></textarea>
+          <textarea id="question" rows="2" maxlength="1500" required placeholder="Par exemple : Compare le chiffre d’affaires 2025 et 2024"></textarea>
+          <div class="demo-buttons" id="assistant-examples">
+            <button class="button secondary" type="button" data-question="Résume ce document">Résumer le document</button>
+            <button class="button secondary" type="button" data-question="Compare le chiffre d’affaires 2025 et 2024">Comparer le chiffre d’affaires</button>
+            <button class="button secondary" type="button" data-question="Le bilan 2025 est-il équilibré ?">Contrôler le bilan</button>
+            <button class="button secondary" type="button" data-question="Calcule la marge nette 2025 et 2024">Calculer la marge nette</button>
+          </div>
           <div class="ask-actions"><span role="status" id="ask-status" class="hint"></span><button id="send" class="button solid">Envoyer</button></div>
         </form>
       </div>

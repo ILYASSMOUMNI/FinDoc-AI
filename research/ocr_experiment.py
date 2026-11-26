@@ -373,6 +373,9 @@ def benchmark(
             "paddlepaddle",
             "paddlepaddle-gpu",
             "Pillow",
+            "numpy",
+            "sentencepiece",
+            "protobuf",
             "rapidfuzz",
         ):
             try:

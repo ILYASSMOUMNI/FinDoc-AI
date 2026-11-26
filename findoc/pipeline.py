@@ -6,7 +6,14 @@ from contextlib import closing
 from pathlib import Path
 from PIL import Image, ImageOps
 from findoc import core
+from findoc.invoice_completion import calculated_amount, reconcile_amounts, source_lines
 from findoc.ocr import recognize
+from findoc.statements import (
+    StatementReader,
+    pdf_words,
+    statement_document,
+    statement_issues,
+)
 
 PDF_LOCK = threading.RLock()
 MAX_PIXELS = 20_000_000
@@ -34,6 +41,7 @@ def page_input(path):
             count = len(document)
         if count < 1 or count > 60:
             raise ValueError("PDF limité à 60 pages")
+        statement_pages = False
         for i in range(count):
             with PDF_LOCK, closing(document[i]) as page:
                 w, h = page.get_size()
@@ -46,24 +54,28 @@ def page_input(path):
                 finally:
                     bmp.close()
                 tp = page.get_textpage()
-                try:
+                with closing(tp):
                     text = tp.get_text_bounded().strip()
-                finally:
-                    tp.close()
-                native = None
-                if (
-                    len(core.words(text)) >= 8
-                    and sum(ch.isalnum() for ch in text) >= 25
-                    and text.count("�") <= len(text) * 0.01
-                ):
-                    native = {
-                        "text": text,
-                        "words": [],
-                        "boxes": [],
-                        "scores": [],
-                        "engine": "pdf",
-                        "orientation": page.get_rotation(),
-                    }
+                    native = None
+                    if (
+                        len(core.words(text)) >= 8
+                        and sum(ch.isalnum() for ch in text) >= 25
+                        and text.count("�") <= len(text) * 0.01
+                    ):
+                        statement_pages = statement_pages or statement_document(text)
+                        words, boxes = (
+                            pdf_words(tp, page.get_bbox())
+                            if statement_pages
+                            else ([], [])
+                        )
+                        native = {
+                            "text": text,
+                            "words": words,
+                            "boxes": boxes,
+                            "scores": [],
+                            "engine": "pdf",
+                            "orientation": page.get_rotation(),
+                        }
             yield image, native
     finally:
         with PDF_LOCK:
@@ -71,8 +83,13 @@ def page_input(path):
 
 
 def active_policy():
+    from findoc.store import root
+
     path = os.getenv("FINDOC_POLICY")
-    return json.loads(Path(path).read_text("utf8")) if path else {}
+    if path:
+        return json.loads(Path(path).read_text("utf8"))
+    installed = root() / "model-policy.json"
+    return json.loads(installed.read_text("utf8")) if installed.exists() else {}
 
 
 def calibrated(policy, engine, field, raw):
@@ -91,9 +108,12 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
     sources = {}
     pages = []
     notes = []
+    statement_reader = StatementReader()
+    tables = []
     times = {"ocr_ms": 0.0, "extraction_ms": 0.0}
     route = policy.get("modes", {}).get(mode, {})
     for number, (image, native) in enumerate(page_input(Path(path)), 1):
+        models_run = []
         ts = time.perf_counter()
         page = native
         if page is None:
@@ -121,6 +141,20 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
                     image, page = recognize(image, preprocess=mode != "fast")
         times["ocr_ms"] += (time.perf_counter() - ts) * 1000
         ts = time.perf_counter()
+        page_tables = statement_reader.read(page, number)
+        if page_tables or statement_document(page["text"]):
+            tables.extend(page_tables)
+            pages.append(
+                {
+                    **page,
+                    "page": number,
+                    "type": "statement",
+                    "language": core.language(page["text"]),
+                    "models_run": [],
+                }
+            )
+            times["extraction_ms"] += (time.perf_counter() - ts) * 1000
+            continue
         pred = core.extract_fields(page["text"])
         raw = (
             sum(page["scores"]) / len(page["scores"])
@@ -136,7 +170,9 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
             spec = route.get(slot)
             if not spec or (
                 slot == "secondary"
-                and not core.validate({k: v[0] for k, v in local.items()})
+                and not core.validate(
+                    {k: v[0] for k, v in local.items()}, check_completeness=True
+                )
                 and all(v[2] is not None for v in local.values())
             ):
                 continue
@@ -145,10 +181,11 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
                 if spec["kind"].startswith("layout") and not page["words"]:
                     image, evidence = recognize(image, preprocess=False)
                 advanced = infer(spec["path"], spec["kind"], image, evidence)
+                engine = spec.get("name", spec["kind"])
+                models_run.append(engine)
                 if not advanced["valid_json"]:
                     notes.append(f"Page {number} · génération JSON invalide")
                 for k, v in advanced["fields"].items():
-                    engine = spec.get("name", spec["kind"])
                     conf = calibrated(policy, engine, k, advanced["scores"].get(k))
                     old = local.get(k)
                     if old and old[0] != v:
@@ -180,14 +217,38 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
             {
                 **page,
                 "page": number,
+                "models_run": models_run,
                 "type": core.classify(page["text"]),
                 "language": core.language(page["text"]),
             }
         )
         times["extraction_ms"] += (time.perf_counter() - ts) * 1000
+    times["end_to_end_ms"] = (time.perf_counter() - t0) * 1000
+    if statement_reader.detected:
+        issues = [issue for table in tables for issue in table["issues"]]
+        issues += statement_issues(tables)
+        if not tables:
+            issues.append("État financier détecté. Aucune ligne de tableau lisible.")
+        return dict(
+            kind="financial_statement",
+            tables=tables,
+            fields={},
+            sources={},
+            pages=pages,
+            issues=list(dict.fromkeys(issues)),
+            timings=times,
+        )
     if any(s["confidence"] is None for s in sources.values()):
         notes.append("Confiance non étalonnée · vérification humaine requise")
-    times["end_to_end_ms"] = (time.perf_counter() - t0) * 1000
+    amounts, _ = reconcile_amounts(fields, pages, source_lines(pages))
+    if not amounts and any(page["type"] == "invoice" for page in pages):
+        amounts = calculated_amount(fields)
+    for field, suggestion in amounts.items():
+        fields[field] = suggestion["value"]
+        sources[field] = {
+            "engine": "Calcul local",
+            **{k: v for k, v in suggestion.items() if k != "value"},
+        }
     return dict(
         fields=fields,
         sources=sources,

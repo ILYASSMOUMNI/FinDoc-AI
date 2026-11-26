@@ -1,10 +1,12 @@
 .venv/
+/.env
 __pycache__/
 *.pyc
 .runtime/
 runs/
 data/
 artifacts/
+/layout-int8.onnx
 .ipynb_checkpoints/
 .mlflow/
 mlruns/
