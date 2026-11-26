@@ -1,0 +1,1686 @@
+{
+  "split": "validation",
+  "manifest_sha256": "e7ac2f2c4fdd107ffa72b9609fe2027d8e92468061eefe5e98f1ae579466ab4f",
+  "pareto": [
+    "tesseract",
+    "academic"
+  ],
+  "models": {
+    "tesseract": {
+      "pages": 12,
+      "documents": 7,
+      "precision": 0.972972972972973,
+      "recall": 0.7741935483870968,
+      "f1": 0.8622754491017964,
+      "support": 93,
+      "macro_f1": 0.8643701977035311,
+      "field_exact_match": 0.7741935483870968,
+      "numeric_accuracy": 0.8571428571428571,
+      "document_accuracy": 0.2857142857142857,
+      "json_validity": null,
+      "missing_rate": 0.20430107526881722,
+      "hallucinated_rate": 0.0,
+      "per_field": {
+        "currency": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "f1": 0.9090909090909091,
+          "support": 12
+        },
+        "date": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "f1": 0.9090909090909091,
+          "support": 12
+        },
+        "supplier": {
+          "precision": 0.9,
+          "recall": 0.75,
+          "f1": 0.8181818181818182,
+          "support": 12
+        },
+        "invoice_number": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "f1": 0.9090909090909091,
+          "support": 12
+        },
+        "customer": {
+          "precision": 0.8333333333333334,
+          "recall": 0.4166666666666667,
+          "f1": 0.5555555555555556,
+          "support": 12
+        },
+        "payment_terms": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "f1": 0.9090909090909091,
+          "support": 12
+        },
+        "total": {
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231,
+          "support": 7
+        },
+        "subtotal": {
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231,
+          "support": 7
+        },
+        "vat": {
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231,
+          "support": 7
+        }
+      },
+      "p50_ms": 1714.9021999794059,
+      "p95_ms": 4102.814914972985,
+      "peak_ram_mb": 94.1796875,
+      "peak_vram_mb": null,
+      "cer": 0.18563988095238096,
+      "wer": 0.3828207847295864,
+      "weights_sha256": null,
+      "by_source": {
+        "synthetic-ma": {
+          "pages": 12,
+          "documents": 7,
+          "precision": 0.972972972972973,
+          "recall": 0.7741935483870968,
+          "f1": 0.8622754491017964,
+          "support": 93,
+          "macro_f1": 0.8643701977035311,
+          "field_exact_match": 0.7741935483870968,
+          "numeric_accuracy": 0.8571428571428571,
+          "document_accuracy": 0.2857142857142857,
+          "json_validity": null,
+          "missing_rate": 0.20430107526881722,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "supplier": {
+              "precision": 0.9,
+              "recall": 0.75,
+              "f1": 0.8181818181818182,
+              "support": 12
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "customer": {
+              "precision": 0.8333333333333334,
+              "recall": 0.4166666666666667,
+              "f1": 0.5555555555555556,
+              "support": 12
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            }
+          },
+          "p50_ms": 1714.9021999794059,
+          "p95_ms": 4102.814914972985,
+          "peak_ram_mb": 94.1796875,
+          "peak_vram_mb": null,
+          "cer": 0.18563988095238096,
+          "wer": 0.3828207847295864
+        }
+      },
+      "by_language": {
+        "en": {
+          "pages": 12,
+          "documents": 7,
+          "precision": 0.972972972972973,
+          "recall": 0.7741935483870968,
+          "f1": 0.8622754491017964,
+          "support": 93,
+          "macro_f1": 0.8643701977035311,
+          "field_exact_match": 0.7741935483870968,
+          "numeric_accuracy": 0.8571428571428571,
+          "document_accuracy": 0.2857142857142857,
+          "json_validity": null,
+          "missing_rate": 0.20430107526881722,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "supplier": {
+              "precision": 0.9,
+              "recall": 0.75,
+              "f1": 0.8181818181818182,
+              "support": 12
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "customer": {
+              "precision": 0.8333333333333334,
+              "recall": 0.4166666666666667,
+              "f1": 0.5555555555555556,
+              "support": 12
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 0.8333333333333334,
+              "f1": 0.9090909090909091,
+              "support": 12
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            }
+          },
+          "p50_ms": 1714.9021999794059,
+          "p95_ms": 4102.814914972985,
+          "peak_ram_mb": 94.1796875,
+          "peak_vram_mb": null,
+          "cer": 0.18563988095238096,
+          "wer": 0.3828207847295864
+        }
+      },
+      "by_degradation": {
+        "blur": {
+          "pages": 1,
+          "documents": 1,
+          "precision": 0.8888888888888888,
+          "recall": 0.8888888888888888,
+          "f1": 0.8888888888888888,
+          "support": 9,
+          "macro_f1": 0.8888888888888888,
+          "field_exact_match": 0.8888888888888888,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 1543.5766000300646,
+          "p95_ms": 1543.5766000300646,
+          "peak_ram_mb": 93.08203125,
+          "peak_vram_mb": null,
+          "cer": 0.04024767801857585,
+          "wer": 0.05172413793103448
+        },
+        "clean": {
+          "pages": 2,
+          "documents": 2,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 18,
+          "macro_f1": 1.0,
+          "field_exact_match": 1.0,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 1.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            }
+          },
+          "p50_ms": 3050.265949976165,
+          "p95_ms": 3101.670574961463,
+          "peak_ram_mb": 94.1796875,
+          "peak_vram_mb": null,
+          "cer": 0.003940886699507389,
+          "wer": 0.011299435028248588
+        },
+        "jpeg": {
+          "pages": 3,
+          "documents": 3,
+          "precision": 0.9583333333333334,
+          "recall": 0.9583333333333334,
+          "f1": 0.9583333333333334,
+          "support": 24,
+          "macro_f1": 0.9629629629629629,
+          "field_exact_match": 0.9583333333333334,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.6666666666666666,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "supplier": {
+              "precision": 0.6666666666666666,
+              "recall": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "support": 3
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            }
+          },
+          "p50_ms": 2335.229599964805,
+          "p95_ms": 2406.3199700205587,
+          "peak_ram_mb": 93.9296875,
+          "peak_vram_mb": null,
+          "cer": 0.020764119601328904,
+          "wer": 0.023696682464454975
+        },
+        "lowres": {
+          "pages": 4,
+          "documents": 3,
+          "precision": 1.0,
+          "recall": 0.8518518518518519,
+          "f1": 0.92,
+          "support": 27,
+          "macro_f1": 0.8888888888888888,
+          "field_exact_match": 0.8518518518518519,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 0.14814814814814814,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "customer": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 4
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            }
+          },
+          "p50_ms": 1464.8016500286758,
+          "p95_ms": 1634.361680044094,
+          "peak_ram_mb": 75.73046875,
+          "peak_vram_mb": null,
+          "cer": 0.06466632177961718,
+          "wer": 0.2411764705882353
+        },
+        "rotated": {
+          "pages": 1,
+          "documents": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 6,
+          "macro_f1": 0.0,
+          "field_exact_match": 0.0,
+          "numeric_accuracy": null,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 1.0,
+          "hallucinated_rate": null,
+          "per_field": {
+            "currency": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "date": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 5319.4548999890685,
+          "p95_ms": 5319.4548999890685,
+          "peak_ram_mb": 94.14453125,
+          "peak_vram_mb": null,
+          "cer": 1.1413721413721414,
+          "wer": 2.630952380952381
+        },
+        "shadow": {
+          "pages": 1,
+          "documents": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 9,
+          "macro_f1": 0.0,
+          "field_exact_match": 0.0,
+          "numeric_accuracy": 0.0,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 1.0,
+          "hallucinated_rate": null,
+          "per_field": {
+            "currency": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "date": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "total": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "vat": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 1376.4569000340998,
+          "p95_ms": 1376.4569000340998,
+          "peak_ram_mb": 91.7578125,
+          "peak_vram_mb": null,
+          "cer": 0.6714285714285714,
+          "wer": 0.6575342465753424
+        }
+      },
+      "by_template": {
+        "ma-family-8": {
+          "pages": 5,
+          "documents": 3,
+          "precision": 0.9655172413793104,
+          "recall": 0.717948717948718,
+          "f1": 0.8235294117647058,
+          "support": 39,
+          "macro_f1": 0.8160493827160493,
+          "field_exact_match": 0.717948717948718,
+          "numeric_accuracy": 0.6666666666666666,
+          "document_accuracy": 0.3333333333333333,
+          "json_validity": null,
+          "missing_rate": 0.2564102564102564,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "customer": {
+              "precision": 0.6666666666666666,
+              "recall": 0.4,
+              "f1": 0.5,
+              "support": 5
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8,
+              "support": 3
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8,
+              "support": 3
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8,
+              "support": 3
+            }
+          },
+          "p50_ms": 1543.5766000300646,
+          "p95_ms": 2877.363539999351,
+          "peak_ram_mb": 94.1796875,
+          "peak_vram_mb": null,
+          "cer": 0.15275877792977657,
+          "wer": 0.19220779220779222
+        },
+        "ma-family-9": {
+          "pages": 7,
+          "documents": 4,
+          "precision": 0.9777777777777777,
+          "recall": 0.8148148148148148,
+          "f1": 0.8888888888888888,
+          "support": 54,
+          "macro_f1": 0.8957264957264958,
+          "field_exact_match": 0.8148148148148148,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.25,
+          "json_validity": null,
+          "missing_rate": 0.16666666666666666,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "supplier": {
+              "precision": 0.8333333333333334,
+              "recall": 0.7142857142857143,
+              "f1": 0.7692307692307693,
+              "support": 7
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 0.42857142857142855,
+              "f1": 0.6,
+              "support": 7
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 7
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            }
+          },
+          "p50_ms": 1778.0422999057919,
+          "p95_ms": 4655.833089980295,
+          "peak_ram_mb": 94.14453125,
+          "peak_vram_mb": null,
+          "cer": 0.20829406220546653,
+          "wer": 0.514336917562724
+        }
+      }
+    },
+    "academic": {
+      "pages": 12,
+      "documents": 7,
+      "precision": 0.9659090909090909,
+      "recall": 0.9139784946236559,
+      "f1": 0.9392265193370166,
+      "support": 93,
+      "macro_f1": 0.942512077294686,
+      "field_exact_match": 0.9139784946236559,
+      "numeric_accuracy": 1.0,
+      "document_accuracy": 0.42857142857142855,
+      "json_validity": null,
+      "missing_rate": 0.053763440860215055,
+      "hallucinated_rate": 0.0,
+      "per_field": {
+        "currency": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 12
+        },
+        "date": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 12
+        },
+        "supplier": {
+          "precision": 0.8181818181818182,
+          "recall": 0.75,
+          "f1": 0.782608695652174,
+          "support": 12
+        },
+        "invoice_number": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 12
+        },
+        "customer": {
+          "precision": 0.875,
+          "recall": 0.5833333333333334,
+          "f1": 0.7,
+          "support": 12
+        },
+        "payment_terms": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 12
+        },
+        "total": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 7
+        },
+        "subtotal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 7
+        },
+        "vat": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 7
+        }
+      },
+      "p50_ms": 3913.1519499933347,
+      "p95_ms": 8911.4915950282,
+      "peak_ram_mb": 115.76171875,
+      "peak_vram_mb": null,
+      "cer": 0.03459821428571429,
+      "wer": 0.10498409331919406,
+      "weights_sha256": null,
+      "by_source": {
+        "synthetic-ma": {
+          "pages": 12,
+          "documents": 7,
+          "precision": 0.9659090909090909,
+          "recall": 0.9139784946236559,
+          "f1": 0.9392265193370166,
+          "support": 93,
+          "macro_f1": 0.942512077294686,
+          "field_exact_match": 0.9139784946236559,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.42857142857142855,
+          "json_validity": null,
+          "missing_rate": 0.053763440860215055,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "supplier": {
+              "precision": 0.8181818181818182,
+              "recall": 0.75,
+              "f1": 0.782608695652174,
+              "support": 12
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "customer": {
+              "precision": 0.875,
+              "recall": 0.5833333333333334,
+              "f1": 0.7,
+              "support": 12
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            }
+          },
+          "p50_ms": 3913.1519499933347,
+          "p95_ms": 8911.4915950282,
+          "peak_ram_mb": 115.76171875,
+          "peak_vram_mb": null,
+          "cer": 0.03459821428571429,
+          "wer": 0.10498409331919406
+        }
+      },
+      "by_language": {
+        "en": {
+          "pages": 12,
+          "documents": 7,
+          "precision": 0.9659090909090909,
+          "recall": 0.9139784946236559,
+          "f1": 0.9392265193370166,
+          "support": 93,
+          "macro_f1": 0.942512077294686,
+          "field_exact_match": 0.9139784946236559,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.42857142857142855,
+          "json_validity": null,
+          "missing_rate": 0.053763440860215055,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "supplier": {
+              "precision": 0.8181818181818182,
+              "recall": 0.75,
+              "f1": 0.782608695652174,
+              "support": 12
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "customer": {
+              "precision": 0.875,
+              "recall": 0.5833333333333334,
+              "f1": 0.7,
+              "support": 12
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            }
+          },
+          "p50_ms": 3913.1519499933347,
+          "p95_ms": 8911.4915950282,
+          "peak_ram_mb": 115.76171875,
+          "peak_vram_mb": null,
+          "cer": 0.03459821428571429,
+          "wer": 0.10498409331919406
+        }
+      },
+      "by_degradation": {
+        "blur": {
+          "pages": 1,
+          "documents": 1,
+          "precision": 0.8888888888888888,
+          "recall": 0.8888888888888888,
+          "f1": 0.8888888888888888,
+          "support": 9,
+          "macro_f1": 0.8888888888888888,
+          "field_exact_match": 0.8888888888888888,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 5299.080900033005,
+          "p95_ms": 5299.080900033005,
+          "peak_ram_mb": 114.37109375,
+          "peak_vram_mb": null,
+          "cer": 0.04024767801857585,
+          "wer": 0.05172413793103448
+        },
+        "clean": {
+          "pages": 2,
+          "documents": 2,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 18,
+          "macro_f1": 1.0,
+          "field_exact_match": 1.0,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 1.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            }
+          },
+          "p50_ms": 3913.1519499933347,
+          "p95_ms": 4058.1704349722713,
+          "peak_ram_mb": 115.76171875,
+          "peak_vram_mb": null,
+          "cer": 0.003940886699507389,
+          "wer": 0.011299435028248588
+        },
+        "jpeg": {
+          "pages": 3,
+          "documents": 3,
+          "precision": 0.9583333333333334,
+          "recall": 0.9583333333333334,
+          "f1": 0.9583333333333334,
+          "support": 24,
+          "macro_f1": 0.9629629629629629,
+          "field_exact_match": 0.9583333333333334,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.6666666666666666,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "supplier": {
+              "precision": 0.6666666666666666,
+              "recall": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "support": 3
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 2
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            }
+          },
+          "p50_ms": 4705.5837999796495,
+          "p95_ms": 7489.119909983128,
+          "peak_ram_mb": 114.95703125,
+          "peak_vram_mb": null,
+          "cer": 0.02159468438538206,
+          "wer": 0.02843601895734597
+        },
+        "lowres": {
+          "pages": 4,
+          "documents": 3,
+          "precision": 1.0,
+          "recall": 0.8148148148148148,
+          "f1": 0.8979591836734694,
+          "support": 27,
+          "macro_f1": 0.873015873015873,
+          "field_exact_match": 0.8148148148148148,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 0.18518518518518517,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 0.75,
+              "f1": 0.8571428571428571,
+              "support": 4
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "customer": {
+              "precision": null,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 4
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            }
+          },
+          "p50_ms": 3152.927949966397,
+          "p95_ms": 4021.2868900096505,
+          "peak_ram_mb": 98.9140625,
+          "peak_vram_mb": null,
+          "cer": 0.06725297465080186,
+          "wer": 0.25
+        },
+        "rotated": {
+          "pages": 1,
+          "documents": 1,
+          "precision": 0.8333333333333334,
+          "recall": 0.8333333333333334,
+          "f1": 0.8333333333333334,
+          "support": 6,
+          "macro_f1": 0.8333333333333334,
+          "field_exact_match": 0.8333333333333334,
+          "numeric_accuracy": null,
+          "document_accuracy": 0.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 10271.934800082818,
+          "p95_ms": 10271.934800082818,
+          "peak_ram_mb": 110.98046875,
+          "peak_vram_mb": null,
+          "cer": 0.002079002079002079,
+          "wer": 0.011904761904761904
+        },
+        "shadow": {
+          "pages": 1,
+          "documents": 1,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 9,
+          "macro_f1": 1.0,
+          "field_exact_match": 1.0,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 1.0,
+          "json_validity": null,
+          "missing_rate": 0.0,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 1
+            }
+          },
+          "p50_ms": 2772.616400034167,
+          "p95_ms": 2772.616400034167,
+          "peak_ram_mb": 115.0234375,
+          "peak_vram_mb": null,
+          "cer": 0.02857142857142857,
+          "wer": 0.0273972602739726
+        }
+      },
+      "by_template": {
+        "ma-family-8": {
+          "pages": 5,
+          "documents": 3,
+          "precision": 0.972972972972973,
+          "recall": 0.9230769230769231,
+          "f1": 0.9473684210526315,
+          "support": 39,
+          "macro_f1": 0.9506172839506173,
+          "field_exact_match": 0.9230769230769231,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.6666666666666666,
+          "json_validity": null,
+          "missing_rate": 0.05128205128205128,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 5
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 5
+            },
+            "supplier": {
+              "precision": 1.0,
+              "recall": 0.8,
+              "f1": 0.8888888888888888,
+              "support": 5
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 5
+            },
+            "customer": {
+              "precision": 0.75,
+              "recall": 0.6,
+              "f1": 0.6666666666666666,
+              "support": 5
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 5
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 3
+            }
+          },
+          "p50_ms": 3752.0203000167385,
+          "p95_ms": 5180.381480022334,
+          "peak_ram_mb": 115.48046875,
+          "peak_vram_mb": null,
+          "cer": 0.03237574099407205,
+          "wer": 0.08311688311688312
+        },
+        "ma-family-9": {
+          "pages": 7,
+          "documents": 4,
+          "precision": 0.9607843137254902,
+          "recall": 0.9074074074074074,
+          "f1": 0.9333333333333333,
+          "support": 54,
+          "macro_f1": 0.937950937950938,
+          "field_exact_match": 0.9074074074074074,
+          "numeric_accuracy": 1.0,
+          "document_accuracy": 0.25,
+          "json_validity": null,
+          "missing_rate": 0.05555555555555555,
+          "hallucinated_rate": 0.0,
+          "per_field": {
+            "currency": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "date": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "supplier": {
+              "precision": 0.7142857142857143,
+              "recall": 0.7142857142857143,
+              "f1": 0.7142857142857143,
+              "support": 7
+            },
+            "invoice_number": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "customer": {
+              "precision": 1.0,
+              "recall": 0.5714285714285714,
+              "f1": 0.7272727272727273,
+              "support": 7
+            },
+            "payment_terms": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 7
+            },
+            "total": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "subtotal": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            },
+            "vat": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 4
+            }
+          },
+          "p50_ms": 4074.283599969931,
+          "p95_ms": 9529.874870053025,
+          "peak_ram_mb": 115.76171875,
+          "peak_vram_mb": null,
+          "cer": 0.03612943763744895,
+          "wer": 0.12007168458781362
+        }
+      }
+    }
+  }
+}

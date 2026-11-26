@@ -1,0 +1,87 @@
+{
+  "embedding": null,
+  "reranker": null,
+  "k": 5,
+  "metrics": {
+    "recall": 1.0,
+    "precision": 0.34285714285714286,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "citation_correctness": 1.0,
+    "groundedness": 1,
+    "numerical_correctness": null,
+    "latency_ms": 27.258199988864362
+  },
+  "examples": [
+    {
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 22.518599987961352
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 36.83270001783967
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 17.85479998216033
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.4,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 24.0168001037091
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.6,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 21.94359991699457
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 44.47909991722554
+    },
+    {
+      "recall": 1.0,
+      "precision": 0.2,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": true,
+      "numerical_correctness": null,
+      "latency_ms": 23.16179999615997
+    }
+  ]
+}

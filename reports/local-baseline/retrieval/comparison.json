@@ -1,0 +1,17 @@
+{
+  "dataset_sha256": "e7ac2f2c4fdd107ffa72b9609fe2027d8e92468061eefe5e98f1ae579466ab4f",
+  "documents": 7,
+  "questions": 7,
+  "metrics": {
+    "bm25": {
+      "recall": 1.0,
+      "precision": 0.34285714285714286,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "citation_correctness": 1.0,
+      "groundedness": 1,
+      "numerical_correctness": null,
+      "latency_ms": 27.258199988864362
+    }
+  }
+}

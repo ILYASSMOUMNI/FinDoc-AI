@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "findoc-ai"
+version = "0.1.0"
+description = "Local financial document review and reproducible document intelligence experiments"
+requires-python = ">=3.10"
+dependencies = ["Pillow>=10,<13", "numpy>=1.24,<3", "opencv-python-headless>=4.8,<5", "pypdfium2>=4.30,<6", "psutil>=5.9,<8"]
+
+[project.optional-dependencies]
+retrieval = ["sentence-transformers>=3,<6"]
+experiments = ["scikit-learn>=1.4,<2", "matplotlib>=3.7,<4"]
+[project.scripts]
+findoc = "findoc.server:main"
+[tool.setuptools.packages.find]
+include = ["findoc*", "research*"]
+[tool.setuptools.package-data]
+findoc = ["static/*"]

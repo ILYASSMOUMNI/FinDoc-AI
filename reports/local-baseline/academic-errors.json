@@ -1,0 +1,58 @@
+[
+  {
+    "doc_id": "ma-41-000009",
+    "page": 1,
+    "field": "supplier",
+    "expected": "Oum Rabia Meknès SARL",
+    "predicted": "Oum Rabia Meknés SARL"
+  },
+  {
+    "doc_id": "ma-41-000009",
+    "page": 2,
+    "field": "supplier",
+    "expected": "Oum Rabia Meknès SARL",
+    "predicted": "Oum Rabia Meknés SARL"
+  },
+  {
+    "doc_id": "ma-41-000033",
+    "page": 1,
+    "field": "customer",
+    "expected": "Coop Rabat",
+    "predicted": null
+  },
+  {
+    "doc_id": "ma-41-000044",
+    "page": 1,
+    "field": "supplier",
+    "expected": "Tensift Rabat SARL",
+    "predicted": null
+  },
+  {
+    "doc_id": "ma-41-000044",
+    "page": 1,
+    "field": "customer",
+    "expected": "Coop Fès",
+    "predicted": null
+  },
+  {
+    "doc_id": "ma-41-000044",
+    "page": 2,
+    "field": "customer",
+    "expected": "Coop Fès",
+    "predicted": "Coop Fés"
+  },
+  {
+    "doc_id": "ma-41-000057",
+    "page": 1,
+    "field": "customer",
+    "expected": "Coop Agadir",
+    "predicted": null
+  },
+  {
+    "doc_id": "ma-41-000057",
+    "page": 2,
+    "field": "customer",
+    "expected": "Coop Agadir",
+    "predicted": null
+  }
+]

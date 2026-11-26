@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Documents · FinDoc AI</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">Aller au contenu</a>
+  <header class="masthead">
+    <div class="top-inner">
+      <a class="brand" href="#documents" aria-label="FinDoc AI, documents">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>FinDoc <strong>AI</strong></span>
+      </a>
+      <nav class="primary" aria-label="Navigation principale">
+        <a href="#documents" id="nav-documents" aria-current="page">Documents</a>
+        <a href="#assistant" id="nav-assistant">Assistant</a>
+      </nav>
+      <span id="connection" role="status" class="connection">Connexion en cours</span>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="documents" aria-labelledby="documents-title">
+      <div class="title-group"><h1 id="documents-title">Documents</h1><p>Importez vos pièces financières, puis vérifiez les données extraites.</p></div>
+      <div class="import-panel">
+        <div class="import-intro">
+          <h2>Importer des documents</h2>
+          <label for="mode">Mode d’extraction</label>
+          <div class="select-wrap"><select id="mode" aria-describedby="mode-hint">
+            <option value="fast">Rapide</option>
+            <option value="balanced" selected>Équilibré</option>
+            <option value="high">Haute précision</option>
+          </select></div>
+          <p id="mode-hint" class="hint">Compromis entre précision et temps de traitement.</p>
+        </div>
+        <div id="dropzone" class="dropzone">
+          <div class="paper-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p>Glissez vos fichiers ici</p>
+          <span class="hint">Documents PDF et images</span>
+          <input type="file" id="files" accept=".pdf,.png,.jpg,.jpeg" multiple hidden>
+          <button class="button solid" id="browse" type="button">Parcourir les fichiers</button>
+        </div>
+      </div>
+      <p id="upload-notice" role="status" class="notice" hidden></p>
+      <section class="queue" aria-labelledby="queue-title">
+        <div class="section-head"><h2 id="queue-title">File de traitement <span id="count" class="count" hidden></span></h2><button class="button secondary" id="refresh" type="button">Actualiser</button></div>
+        <div id="queue-error" role="alert" class="notice error" hidden></div>
+        <div class="table-wrap">
+          <table><caption class="sr-only">Documents importés par ordre d’arrivée</caption><thead><tr><th scope="col">Document</th><th scope="col">État</th><th scope="col">Mode</th><th scope="col">Importation</th></tr></thead><tbody id="rows"></tbody></table>
+          <div id="queue-empty" class="empty"><strong>Chargement des documents…</strong></div>
+        </div>
+        <div id="pagination" class="pager" hidden><button type="button" class="button secondary" id="previous">Précédent</button><span id="page-label"></span><button type="button" class="button secondary" id="next">Suivant</button></div>
+      </section>
+    </section>
+    <section id="assistant" aria-labelledby="assistant-title" hidden>
+      <div class="title-group"><h1 id="assistant-title">Assistant financier</h1><p>Interrogez vos documents et consultez les pages citées dans la réponse.</p></div>
+      <div class="chat-panel">
+        <div class="section-head"><h2>Conversation</h2><button type="button" class="button secondary" id="new-chat" hidden>Nouvelle conversation</button></div>
+        <div id="messages" class="messages" role="log" aria-label="Messages"></div>
+        <form id="ask-form">
+          <label for="question">Votre question</label>
+          <textarea id="question" rows="2" maxlength="1500" required placeholder="Que précisent les factures sur les modalités de paiement ?"></textarea>
+          <div class="ask-actions"><span role="status" id="ask-status" class="hint"></span><button id="send" class="button solid">Envoyer</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <dialog id="review" aria-labelledby="review-title">
+    <div class="dialog-head"><h2 id="review-title" tabindex="-1">Détail du document</h2><button class="button secondary" id="close-review" type="button">Fermer</button></div>
+    <div id="review-content"></div>
+    <p id="review-notice" role="status" class="notice" hidden></p>
+  </dialog>
+  <noscript>Activez JavaScript pour importer des documents et consulter les résultats.</noscript>
+</body>
+</html>

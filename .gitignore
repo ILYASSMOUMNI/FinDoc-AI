@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.runtime/
+runs/
+data/
+artifacts/
+.ipynb_checkpoints/
+.mlflow/
+mlruns/
+.ruff_cache/
+*.egg-info/
+build/
+dist/

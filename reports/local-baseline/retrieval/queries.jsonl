@@ -1,0 +1,7 @@
+{"question": "Find invoice MA-41-000009", "citations": [{"id": 1, "page": 1}, {"id": 1, "page": 2}], "accepted_passages": ["MA-41-000009"]}
+{"question": "Find invoice MA-41-000020", "citations": [{"id": 2, "page": 1}, {"id": 2, "page": 2}], "accepted_passages": ["MA-41-000020"]}
+{"question": "Find invoice MA-41-000033", "citations": [{"id": 3, "page": 1}], "accepted_passages": ["MA-41-000033"]}
+{"question": "Find invoice MA-41-000044", "citations": [{"id": 4, "page": 1}, {"id": 4, "page": 2}], "accepted_passages": ["MA-41-000044"]}
+{"question": "Find invoice MA-41-000057", "citations": [{"id": 5, "page": 1}, {"id": 5, "page": 2}, {"id": 5, "page": 3}], "accepted_passages": ["MA-41-000057"]}
+{"question": "Find invoice MA-41-000068", "citations": [{"id": 6, "page": 1}], "accepted_passages": ["MA-41-000068"]}
+{"question": "Find invoice MA-41-000081", "citations": [{"id": 7, "page": 1}], "accepted_passages": ["MA-41-000081"]}
