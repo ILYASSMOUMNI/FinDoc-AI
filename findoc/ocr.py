@@ -83,7 +83,17 @@ def read_tesseract(image, language="eng"):
     if not selected:
         raise RuntimeError("Aucun modèle linguistique Tesseract installé")
     response = run(
-        image, ["-l", "+".join(selected), "--psm", "6", "--dpi", "200", "-c", "tessedit_create_tsv=1"]
+        image,
+        [
+            "-l",
+            "+".join(selected),
+            "--psm",
+            "6",
+            "--dpi",
+            "200",
+            "-c",
+            "tessedit_create_tsv=1",
+        ],
     )
     if response.returncode:
         raise RuntimeError(response.stderr.decode("utf8", "replace")[-400:])
@@ -116,6 +126,61 @@ def read_tesseract(image, language="eng"):
         "orientation": None,
         "languages": selected,
     }
+
+
+@lru_cache(maxsize=1)
+def _ppocr():
+    from rapidocr_onnxruntime import RapidOCR
+
+    return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+
+
+def read_ppocr(image):
+    """Local PP-OCRv4 ONNX. Preserve separate word boxes for layout inference."""
+    from findoc.statements import visual_rows
+
+    detections, _ = _ppocr()(image, return_word_box=True)
+    if not detections:
+        raise ValueError("Aucun texte PP-OCR")
+    words, boxes = [], []
+    for polygon, text, *_ in detections:
+        x, y = zip(*polygon)
+        box = [
+            round(1000 * value / dim)
+            for value, dim in zip((min(x), min(y), max(x), max(y)), image.size * 2)
+        ]
+        words.append(text)
+        boxes.append([min(1000, max(0, v)) for v in box])
+    rows = visual_rows(words, boxes)
+    transcript = "\n".join(" ".join(cell for cell, _ in row) for row in rows)
+    tokens, regions, confidence = [], [], []
+    for polygon, text, score, chars, letters, _ in detections:
+        if "".join(letters) != text or len(chars) != len(text):
+            chars = [polygon] * len(text)
+        for match in re.finditer(r"[^\s:：]+|[:：]", text):
+            x, y = zip(
+                *(
+                    point
+                    for char in chars[match.start() : match.end()]
+                    for point in char
+                )
+            )
+            regions.append(
+                [
+                    min(1000, max(0, round(1000 * v / dim)))
+                    for v, dim in zip((min(x), min(y), max(x), max(y)), image.size * 2)
+                ]
+            )
+            tokens.append(match[0])
+            confidence.append(float(score))
+    return dict(
+        text=transcript,
+        words=tokens,
+        boxes=regions,
+        scores=confidence,
+        engine="PP-OCRv4",
+        orientation=None,
+    )
 
 
 def recognize(image, lang="fra+eng+ara", preprocess=True):

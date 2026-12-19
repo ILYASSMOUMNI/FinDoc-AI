@@ -6,7 +6,12 @@ from contextlib import closing
 from pathlib import Path
 from PIL import Image, ImageOps
 from findoc import core
-from findoc.invoice_completion import calculated_amount, reconcile_amounts, source_lines
+from findoc.invoice_completion import (
+    INVOICE_PAGE,
+    calculated_amount,
+    reconcile_amounts,
+    source_lines,
+)
 from findoc.ocr import recognize
 from findoc.statements import (
     StatementReader,
@@ -41,7 +46,6 @@ def page_input(path):
             count = len(document)
         if count < 1 or count > 60:
             raise ValueError("PDF limité à 60 pages")
-        statement_pages = False
         for i in range(count):
             with PDF_LOCK, closing(document[i]) as page:
                 w, h = page.get_size()
@@ -62,12 +66,7 @@ def page_input(path):
                         and sum(ch.isalnum() for ch in text) >= 25
                         and text.count("�") <= len(text) * 0.01
                     ):
-                        statement_pages = statement_pages or statement_document(text)
-                        words, boxes = (
-                            pdf_words(tp, page.get_bbox())
-                            if statement_pages
-                            else ([], [])
-                        )
+                        words, boxes = pdf_words(tp, page.get_bbox())
                         native = {
                             "text": text,
                             "words": words,
@@ -99,6 +98,89 @@ def calibrated(policy, engine, field, raw):
     return rule["precision"]
 
 
+def invoice_part(fields, pages):
+    if len(pages) != 1 or pages[0]["engine"] == "pdf":
+        return None
+    supplier = fields.get("supplier", "").strip().casefold()
+    reference = fields.get("invoice_number", "").strip().casefold()
+    if not supplier or not reference:
+        return None
+    for line in pages[0]["text"].splitlines():
+        match = INVOICE_PAGE.match(line.strip())
+        if match and 1 <= int(match[1]) <= int(match[2]) <= 60 and int(match[2]) > 1:
+            return dict(
+                identity=json.dumps([supplier, reference, int(match[2])]),
+                position=int(match[1]),
+                count=int(match[2]),
+            )
+    return None
+
+
+def locate_field(page, field, value):
+    words, boxes = page.get("words", []), page.get("boxes", [])
+    if len(words) != len(boxes) or not value:
+        return None
+    matches = []
+    for start, first in enumerate(words):
+        if field in core.NUMERIC and not any(c.isdigit() for c in first):
+            continue
+        for end in range(
+            start + 1, min(len(words), start + len(str(value).split()) + 3) + 1
+        ):
+            region = boxes[start:end]
+            if abs(region[0][1] - region[-1][1]) > 15:
+                break
+            try:
+                candidate = core.canonical(field, " ".join(words[start:end]))
+            except ValueError:
+                continue
+            if candidate.casefold() == str(value).casefold():
+                matches.append(
+                    [
+                        min(b[0] for b in region),
+                        min(b[1] for b in region),
+                        max(b[2] for b in region),
+                        max(b[3] for b in region),
+                    ]
+                )
+                break
+    return matches[0] if len(matches) == 1 else None
+
+
+def correct_disagreement(fields, sources, disagreements):
+    """Accept only a unique competing amount that restores the printed equation."""
+    if not core.NUMERIC.issubset(fields) or not core.validate(
+        {key: fields[key] for key in core.NUMERIC}
+    ):
+        return
+    candidates = {}
+    for field in core.NUMERIC:
+        for choice in disagreements.get(field, []):
+            try:
+                revised = {
+                    key: core.money(fields[key]) for key in core.NUMERIC if key != field
+                }
+                revised[field] = core.money(choice["value"])
+            except ValueError:
+                continue
+            if (
+                min(revised.values()) >= 0
+                and revised["subtotal"] + revised["vat"] == revised["total"]
+            ):
+                candidates[(field, revised[field])] = choice
+    if len(candidates) != 1:
+        return
+    (field, amount), choice = next(iter(candidates.items()))
+    previous = fields[field]
+    fields[field] = format(amount, "f")
+    sources[field] = dict(
+        page=choice["page"],
+        engine=choice["engine"],
+        original_value=previous,
+        formula="Montant confirmé par HT + TVA = TTC",
+    )
+
+
 def process(path, mode="balanced", policy=None, cache_identity=None):
     from findoc.models import infer
 
@@ -110,13 +192,25 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
     notes = []
     statement_reader = StatementReader()
     tables = []
+    disagreements = {}
     times = {"ocr_ms": 0.0, "extraction_ms": 0.0}
     route = policy.get("modes", {}).get(mode, {})
+    if mode == "hybrid" and not route:
+        route = {**policy.get("modes", {}).get("high", {}), "ocr": "ppocr-local"}
     for number, (image, native) in enumerate(page_input(Path(path)), 1):
         models_run = []
         ts = time.perf_counter()
         page = native
         if page is None:
+            if route.get("ocr") == "ppocr-local":
+                from findoc.ocr import read_ppocr
+
+                try:
+                    page = read_ppocr(image)
+                except (ImportError, RuntimeError, ValueError, OSError, IndexError):
+                    notes.append(
+                        f"Page {number} · PP-OCR indisponible, lecture avec Tesseract"
+                    )
             if route.get("ocr") == "paddle":
                 try:
                     from research.paddle_models import read_paddle
@@ -203,6 +297,11 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
                         conf is not None and (old[2] is None or conf > old[2])
                     ):
                         local[k] = (v, engine, conf)
+                    if old and old[0] != v:
+                        other = old if local[k][0] == v else (v, engine, conf)
+                        disagreements.setdefault(k, []).append(
+                            dict(value=other[0], engine=other[1], page=number)
+                        )
             except (ImportError, RuntimeError, OSError, ValueError) as exc:
                 notes.append(
                     f"Page {number} · modèle indisponible ({type(exc).__name__})"
@@ -240,8 +339,11 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
         )
     if any(s["confidence"] is None for s in sources.values()):
         notes.append("Confiance non étalonnée · vérification humaine requise")
-    amounts, _ = reconcile_amounts(fields, pages, source_lines(pages))
-    if not amounts and any(page["type"] == "invoice" for page in pages):
+    amounts, issue = reconcile_amounts(fields, pages, source_lines(pages))
+    if issue:
+        notes.append(issue)
+    if not amounts and not issue and any(page["type"] == "invoice" for page in pages):
+        correct_disagreement(fields, sources, disagreements)
         amounts = calculated_amount(fields)
     for field, suggestion in amounts.items():
         fields[field] = suggestion["value"]
@@ -249,7 +351,12 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
             "engine": "Calcul local",
             **{k: v for k, v in suggestion.items() if k != "value"},
         }
+    for key, source in sources.items():
+        if source.get("page") and not source.get("formula"):
+            source["box"] = locate_field(pages[source["page"] - 1], key, fields[key])
     return dict(
+        part=invoice_part(fields, pages),
+        disagreements=disagreements,
         fields=fields,
         sources=sources,
         pages=pages,

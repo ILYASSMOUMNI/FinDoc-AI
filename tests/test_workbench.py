@@ -47,6 +47,55 @@ def pdf_bytes(text=TEXT):
 
 
 class Workbench(unittest.TestCase):
+    def test_disagreements_and_evidence(self):
+        from findoc.pipeline import correct_disagreement, locate_field
+
+        fields = dict(subtotal="100", vat="20", total="128")
+        sources = {}
+        options = {"total": [dict(value="120", engine="layout", page=1)]}
+        correct_disagreement(fields, sources, options)
+        self.assertEqual(fields["total"], "120.00")
+        self.assertEqual(sources["total"]["original_value"], "128")
+        fields["total"] = "128"
+        options["vat"] = [dict(value="28", engine="layout", page=1)]
+        correct_disagreement(fields, sources, options)
+        self.assertEqual(fields["total"], "128")
+        page = dict(words=["Atlas", "SARL"], boxes=[[2, 10, 50, 20], [55, 10, 85, 20]])
+        self.assertEqual(locate_field(page, "supplier", "Atlas SARL"), [2, 10, 85, 20])
+
+    def test_join_numbered_images(self):
+        from PIL import Image
+        from findoc.pipeline import invoice_part
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, FINDOC_HOME=root),
+        ):
+            store.initialize()
+            for position in [2, 1]:
+                content = io.BytesIO()
+                Image.new("RGB", (60, 60), (position, 0, 0)).save(content, "PNG")
+                doc_id = store.submit(f"{position}.png", "fast", content.getvalue())
+                pages = [dict(engine="tesseract", page=1, text=f"INVOICE {position}/2")]
+                fields = dict(invoice_number="X42", supplier="Test")
+                draft = dict(
+                    fields=fields,
+                    pages=pages,
+                    part=invoice_part(fields, pages),
+                    issues=[],
+                    sources={},
+                )
+                with patch("findoc.pipeline.process", return_value=draft):
+                    self.assertTrue(store.work_once())
+            group = store.one(doc_id)["group"]
+            self.assertTrue(store.original(group["id"]).startswith(b"%PDF-"))
+            with self.assertRaisesRegex(ValueError, "regroupée"):
+                store.verify(
+                    doc_id,
+                    {"total": "1", "currency": "MAD"},
+                    store.one(doc_id)["version"],
+                )
+
     def test_accounting(self):
         fields = extract_fields(TEXT)
         self.assertEqual(len(fields), 9)
@@ -249,7 +298,7 @@ class Workbench(unittest.TestCase):
         first = {"page": 1, "text": "INVOICE 1/2\n" + table}
         result = complete({}, [first], False)
         self.assertFalse(result["suggestions"])
-        self.assertIn("Page(s) manquante(s) : 2", result["diagnosis"])
+        self.assertIn("Page(s) manquante(s) · 2", result["diagnosis"])
         self.assertIn("TTC 25.80", result["diagnosis"])
         second = {"page": 2, "text": "INVOICE 2/2\n" + table}
         result = complete({}, [first, second], False)

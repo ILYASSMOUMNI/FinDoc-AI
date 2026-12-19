@@ -1,8 +1,9 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const modes = { fast: "Rapide", balanced: "Équilibré", high: "Haute précision" };
+const modes = { fast: "Rapide", balanced: "Équilibré", high: "Haute précision", hybrid: "PP-OCR + LayoutLMv3" };
 const modeHints = {
+  hybrid: "Mode expérimental pour les scans. PP-OCRv4 et LayoutLMv3 INT8 sur CPU.",
   fast: "Privilégie un temps de traitement court.",
   balanced: "Compromis entre précision et temps de traitement.",
   high: "Demande une vérification supplémentaire lorsque les modèles sont disponibles."
@@ -224,6 +225,13 @@ function showPage(page) {
   }
 }
 
+function showRegion(page, box) {
+  const pane = document.querySelector(".original-preview");
+  if (!pane || !box) return showPage(page);
+  pane.dispatchEvent(new CustomEvent("source-region", { detail: { page, box } }));
+  pane.scrollIntoView({ block: "nearest" });
+}
+
 function evidencePages(pages) {
   const pane = element("section", undefined, "evidence");
   pane.append(element("h3", "Texte source"));
@@ -255,6 +263,13 @@ function fieldsForm(doc) {
   const keys = new Set([...Object.keys(labels), ...Object.keys(values)]);
   const inputs = new Map();
   const suggestionNotes = new Map();
+  function appendBreakdown(note, lines) {
+    if (!lines?.length) return;
+    const details = element("details");
+    details.append(element("summary", "Détail du calcul"));
+    for (const line of lines) details.append(element("p", line, "hint"));
+    note.append(details);
+  }
   for (const [idx, key] of Array.from(keys).entries()) {
     const row = element("div", undefined, "field-row");
     const label = element("label", labels[key] ?? key);
@@ -270,12 +285,26 @@ function fieldsForm(doc) {
     row.append(label, input);
     const source = doc.result.sources?.[key];
     if (source?.page != null) {
-      const link = action("Page " + source.page + (source.engine ? " · " + source.engine : ""), "source-button", () => showPage(source.page));
+      const link = action("Page " + source.page + (source.engine ? " · " + source.engine : ""), "source-button", () => showRegion(source.page, source.box));
+      if (source.box) input.addEventListener("focus", () => showRegion(source.page, source.box));
       row.append(link);
       if (Number.isFinite(source.confidence)) {
         const value = source.confidence.toLocaleString("fr", { style: "percent", maximumFractionDigits: 1 });
         row.append(element("small", " · Confiance " + value, "hint"));
       }
+    }
+    for (const option of doc.result.disagreements?.[key] || []) {
+      if (option.value === input.value) continue;
+      row.classList.add("disputed");
+      let alternative = option.value;
+      const choose = action("Utiliser " + option.value + " · " + option.engine, "source-button", () => {
+        const previous = input.value;
+        input.value = alternative;
+        alternative = previous;
+        choose.textContent = "Rétablir " + previous;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      row.append(choose);
     }
     const suggestionNote = element("div", source?.formula
       ? (source.original_value != null ? `Recalculé · valeur lue ${source.original_value} · ` : "Calculé · ") + source.formula
@@ -283,6 +312,7 @@ function fieldsForm(doc) {
     suggestionNotes.set(key, suggestionNote);
     input.addEventListener("input", () => { suggestionNote.textContent = ""; });
     row.append(suggestionNote);
+    appendBreakdown(suggestionNote, source?.breakdown);
     form.append(row);
   }
   const readFields = () => Object.fromEntries(Array.from(inputs, ([key, input]) => [key, input.value.trim()]).filter(([, value]) => value));
@@ -317,6 +347,7 @@ function fieldsForm(doc) {
         if (suggestion.formula) {
           note.textContent = (suggestion.original_value != null
             ? `Recalculé · valeur précédente ${suggestion.original_value} · ` : "Calculé · ") + suggestion.formula;
+          appendBreakdown(note, suggestion.breakdown);
           if (suggestion.page != null) {
             note.append(" · ", action("Page " + suggestion.page, "source-button", () => showPage(suggestion.page)));
           }
@@ -449,6 +480,7 @@ function statementForm(doc) {
         return cell;
       });
       for (const value of [group, name, ...amounts]) {
+        if (row.source_box) value.addEventListener("focus", () => showRegion(source.page, row.source_box));
         const td = element("td");
         td.append(value);
         line.append(td);
@@ -550,6 +582,28 @@ function originalPreview(doc, targetPage) {
   link.rel = "noopener";
   header.append(element("h3", "Fichier original"), link);
   pane.append(header);
+  const surface = element("div", undefined, "preview-surface");
+  const overlay = element("canvas", undefined, "preview-region");
+  overlay.width = overlay.height = 1000;
+  overlay.setAttribute("aria-hidden", "true");
+  const context = overlay.getContext("2d");
+  function highlight(box, number) {
+    context.clearRect(0, 0, 1000, 1000);
+    if (!box) return;
+    const source = selected?.result?.pages?.[number - 1];
+    const angle = source?.engine === "tesseract" ? source.orientation || 0 : 0;
+    context.save();
+    context.translate(500, 500);
+    context.rotate(-angle * Math.PI / 180);
+    context.translate(-500, -500);
+    const [left, top, right, bottom] = box;
+    context.fillStyle = "rgba(255, 197, 45, .30)";
+    context.strokeStyle = "#a75500";
+    context.lineWidth = 3;
+    context.fillRect(left, top, right-left, bottom-top);
+    context.strokeRect(left, top, right-left, bottom-top);
+    context.restore();
+  }
   if (pdf) {
     const controls = element("div", undefined, "original-pages");
     const status = element("span");
@@ -561,34 +615,48 @@ function originalPreview(doc, targetPage) {
     const previous = action("Précédente", "button secondary", () => loadPage(page - 1));
     const next = action("Suivante", "button secondary", () => loadPage(page + 1));
     controls.append(previous, status, next);
-    pane.append(controls, image);
+    surface.append(image, overlay);
+    pane.append(controls, surface);
+    let requestId = 0;
+    pane.addEventListener("source-region", ({detail}) => {
+      if (page === detail.page && !image.hidden && !image.dataset.loading) highlight(detail.box, page);
+      else loadPage(detail.page, detail.box);
+    });
 
-    async function loadPage(number) {
+    async function loadPage(number, box) {
+      const id = ++requestId;
+      image.dataset.loading = "1";
+      highlight(null);
       previous.disabled = next.disabled = true;
       status.textContent = "Chargement de la page…";
       try {
         const response = await fetch(base + "/image-preview?page=" + number);
         if (!response.ok) throw new Error();
         const data = await response.blob();
-        if (!pane.isConnected) return;
+        if (!pane.isConnected || id !== requestId) return;
         const src = URL.createObjectURL(data);
         try {
           image.src = src;
           await image.decode();
+          if (id !== requestId) return;
           image.alt = "PDF original · Page " + number + " · " + doc.name;
           image.hidden = false;
         } finally {
           URL.revokeObjectURL(src);
         }
         page = number;
+        highlight(box, number);
         count = Number(response.headers.get("X-PDF-Pages"));
         link.href = base + "/source#page=" + page;
         status.textContent = "Page " + page + " sur " + count;
       } catch {
-        status.textContent = "Aperçu indisponible. Ouvrez le fichier original.";
+        if (id === requestId) status.textContent = "Aperçu indisponible. Ouvrez le fichier original.";
       } finally {
-        previous.disabled = page <= 1 || !count;
-        next.disabled = page >= count;
+        if (id === requestId) {
+          delete image.dataset.loading;
+          previous.disabled = page <= 1 || !count;
+          next.disabled = page >= count;
+        }
       }
     }
 
@@ -600,7 +668,9 @@ function originalPreview(doc, targetPage) {
       image.replaceWith(element("p", "Aperçu indisponible. Ouvrez le fichier original.", "hint"));
     }, { once: true });
     image.src = doc.media_type === "image/tiff" ? base + "/image-preview" : url;
-    pane.append(image);
+    surface.append(image, overlay);
+    pane.append(surface);
+    pane.addEventListener("source-region", ({detail}) => highlight(detail.box, 1));
   }
   return pane;
 }
@@ -616,6 +686,9 @@ function renderReview(doc, targetPage) {
     state.append(action("Relancer l’extraction", "button secondary", (event) => reprocessDocument(doc, event)));
   }
   const results = element("div", undefined, "review-results");
+  if (doc.group && doc.group.status !== "failed") {
+    state.append(action("Ouvrir la facture regroupée", "button solid", () => openReview(doc.group.id)));
+  }
   if (sameDocument) {
     content.querySelector(".detail-status").replaceWith(state);
     content.querySelector(".review-results").replaceWith(results);
@@ -644,7 +717,9 @@ function renderReview(doc, targetPage) {
     results.append(issues);
   }
   results.append(action("Analyser dans l’assistant", "button solid", () => analyzeDocument(doc.id)));
-  if (doc.result.kind === "financial_statement") {
+  if (doc.group && doc.group.status !== "failed") {
+    results.append(element("p", "Cette page appartient à " + doc.group.name + ". Vérifiez les montants dans la facture regroupée.", "hint"));
+  } else if (doc.result.kind === "financial_statement") {
     results.append(statementForm(doc));
   } else {
     results.append(fieldsForm(doc));

@@ -1,6 +1,7 @@
 """Single-host queue and audit log. Claim and review operations are transactional."""
 
 import hashlib
+import io
 import json
 import os
 import sqlite3
@@ -62,6 +63,8 @@ def initialize():
           result TEXT, error TEXT, total_minor INTEGER, currency TEXT, supplier TEXT, issued TEXT,
           UNIQUE(digest,mode));
         CREATE TABLE IF NOT EXISTS uploads(digest TEXT PRIMARY KEY, content BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS invoice_parts(
+          digest TEXT PRIMARY KEY, group_digest TEXT NOT NULL, position INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS jobs ON documents(status,id);
         CREATE INDEX IF NOT EXISTS amounts ON documents(status,currency,supplier,issued);
         CREATE TABLE IF NOT EXISTS annotations(id INTEGER PRIMARY KEY, doc_id INTEGER, version INTEGER,
@@ -74,10 +77,23 @@ def initialize():
         CREATE TABLE IF NOT EXISTS cached_pages(cache_key TEXT PRIMARY KEY, payload TEXT);
         """)
         c.execute("UPDATE documents SET status='queued' WHERE status='processing'")
+        from findoc.pipeline import invoice_part
+
+        for legacy in c.execute(
+            """SELECT id,result FROM documents WHERE status='review' AND result IS NOT NULL
+               AND json_type(result,'$.part') IS NULL AND json_array_length(result,'$.pages')=1
+               AND json_extract(result,'$.fields.invoice_number') IS NOT NULL"""
+        ).fetchall():
+            old = json.loads(legacy["result"])
+            part = invoice_part(old["fields"], old["pages"])
+            c.execute(
+                "UPDATE documents SET result=json_set(result,'$.part',json(?)) WHERE id=?",
+                (json.dumps(part), legacy["id"]),
+            )
 
 
 def submit(name, mode, content):
-    if mode not in {"fast", "balanced", "high"}:
+    if mode not in {"fast", "balanced", "high", "hybrid"}:
         raise ValueError("Mode inconnu")
     if not content.startswith(
         (
@@ -90,16 +106,20 @@ def submit(name, mode, content):
         )
     ):
         raise ValueError("Fichier PDF ou image attendu")
-    fingerprint = hashlib.sha256(content).hexdigest()
     with db() as c:
-        c.execute("INSERT OR IGNORE INTO uploads VALUES(?,?)", (fingerprint, content))
-        c.execute(
-            "INSERT INTO documents(digest,name,mode,status) VALUES(?,?,?,'queued') ON CONFLICT(digest,mode) DO UPDATE SET status='queued', error=NULL WHERE status='failed'",
-            (fingerprint, name, mode),
-        )
-        return c.execute(
-            "SELECT id FROM documents WHERE digest=? AND mode=?", (fingerprint, mode)
-        ).fetchone()[0]
+        return enqueue(c, name, mode, content)
+
+
+def enqueue(c, name, mode, content):
+    fingerprint = hashlib.sha256(content).hexdigest()
+    c.execute("INSERT OR IGNORE INTO uploads VALUES(?,?)", (fingerprint, content))
+    c.execute(
+        "INSERT INTO documents(digest,name,mode,status) VALUES(?,?,?,'queued') ON CONFLICT(digest,mode) DO UPDATE SET status='queued', error=NULL WHERE status='failed'",
+        (fingerprint, name, mode),
+    )
+    return c.execute(
+        "SELECT id FROM documents WHERE digest=? AND mode=?", (fingerprint, mode)
+    ).fetchone()[0]
 
 
 def cached_ocr(identity, number, image, preprocess):
@@ -190,7 +210,82 @@ def work_once():
                 "UPDATE documents SET status='failed',error=? WHERE id=?",
                 (str(exc)[:500], job["id"]),
             )
+        return True
+    if result.get("part"):
+        try:
+            group_invoice(job["id"], job["mode"], result)
+        except (ValueError, OSError, sqlite3.Error):
+            with db() as c:
+                c.execute(
+                    "UPDATE documents SET result=json_insert(result,'$.issues[#]',?) WHERE id=? AND status='review'",
+                    (
+                        "Regroupement impossible. Les pages restent disponibles séparément.",
+                        job["id"],
+                    ),
+                )
     return True
+
+
+def group_invoice(doc_id, mode, result):
+    from PIL import Image, ImageOps
+
+    part = result["part"]
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        candidates = c.execute(
+            """SELECT d.digest,d.id,json_extract(d.result,'$.part.position') AS position,
+                      json_extract(d.result,'$.fields.date') AS issued,
+                      json_extract(d.result,'$.fields.currency') AS unit
+               FROM documents d
+               WHERE d.status='review' AND d.mode=? AND json_extract(d.result,'$.part.identity')=?
+               AND NOT EXISTS (SELECT 1 FROM invoice_parts WHERE digest=d.digest)
+               AND NOT EXISTS (SELECT 1 FROM documents v WHERE v.digest=d.digest AND v.status='verified')
+               ORDER BY position""",
+            (mode, part["identity"]),
+        ).fetchall()
+        if doc_id not in {r["id"] for r in candidates} or [
+            r["position"] for r in candidates
+        ] != list(range(1, part["count"] + 1)):
+            return
+        if any(
+            len({r[key] for r in candidates if r[key]}) > 1
+            for key in ("issued", "unit")
+        ):
+            return
+        images = []
+        pixels = 0
+        for row in candidates:
+            data = c.execute(
+                "SELECT content FROM uploads WHERE digest=?", (row["digest"],)
+            ).fetchone()[0]
+            if not media_type(data).startswith("image/"):
+                return
+            with Image.open(io.BytesIO(data)) as image:
+                pixels += image.width * image.height
+                if pixels > 60_000_000:
+                    raise ValueError("Groupe trop volumineux")
+                images.append(ImageOps.exif_transpose(image).convert("RGB"))
+        pdf = io.BytesIO()
+        images[0].save(
+            pdf,
+            format="PDF",
+            save_all=True,
+            append_images=images[1:],
+            resolution=130,
+            quality=95,
+        )
+        content = pdf.getvalue()
+        enqueue(
+            c,
+            f"Facture {result['fields']['invoice_number']} · {len(images)} pages.pdf",
+            mode,
+            content,
+        )
+        group = hashlib.sha256(content).hexdigest()
+        c.executemany(
+            "INSERT INTO invoice_parts VALUES(?,?,?)",
+            [(r["digest"], group, r["position"]) for r in candidates],
+        )
 
 
 def append_invoice_risk(conn, result, fingerprint):
@@ -252,8 +347,49 @@ def one(doc_id):
     if not row:
         raise KeyError(doc_id)
     obj = dict(row)
+    with db() as c:
+        group = c.execute(
+            """SELECT g.id,g.name,g.status FROM documents d JOIN invoice_parts p ON d.digest=p.digest
+                             JOIN documents g ON g.digest=p.group_digest WHERE d.id=? ORDER BY g.id DESC LIMIT 1""",
+            (doc_id,),
+        ).fetchone()
+    if group:
+        obj["group"] = dict(group)
     obj["media_type"] = media_type(obj.pop("header"))
     obj["result"] = json.loads(obj["result"]) if obj["result"] else None
+    if obj["result"]:
+        from findoc.pipeline import locate_field
+
+        result = obj["result"]
+        if (
+            obj["media_type"] == "application/pdf"
+            and result.get("sources")
+            and any(
+                p["engine"] == "pdf" and not p.get("words") for p in result["pages"]
+            )
+        ):
+            from contextlib import closing
+            import pypdfium2 as pdf
+            from findoc.pipeline import PDF_LOCK
+            from findoc.statements import pdf_words
+
+            data = original(doc_id)
+            with PDF_LOCK, closing(pdf.PdfDocument(data)) as document:
+                for page in result["pages"]:
+                    if page["engine"] == "pdf" and not page.get("words"):
+                        with (
+                            closing(document[page["page"] - 1]) as native,
+                            closing(native.get_textpage()) as text,
+                        ):
+                            page["words"], page["boxes"] = pdf_words(
+                                text, native.get_bbox()
+                            )
+        for key, source in result.get("sources", {}).items():
+            number = source.get("page")
+            if number and "box" not in source and not source.get("formula"):
+                source["box"] = locate_field(
+                    result["pages"][number - 1], key, result["fields"].get(key)
+                )
     return obj
 
 
@@ -293,6 +429,13 @@ def verify(doc_id, fields, version, tables=None):
                 "La version du document a changé. Rechargez le document."
             )
         res = json.loads(row["result"])
+        if c.execute(
+            "SELECT 1 FROM invoice_parts p JOIN documents g ON p.group_digest=g.digest WHERE p.digest=? AND g.status!='failed'",
+            (row["digest"],),
+        ).fetchone():
+            raise ValueError(
+                "Vérifiez la facture regroupée pour éviter un double comptage."
+            )
         if res.get("kind") == "financial_statement":
             from findoc.statements import review_tables, statement_issues
 

@@ -204,6 +204,7 @@ def item_amounts(pages, lines, proposed_headers):
 
     total_ht = total_vat = Decimal("0")
     row_count = 0
+    breakdown = []
     source_pages = set()
     proposed = {index for index in proposed_headers if type(index) is int}
     headers = {
@@ -243,8 +244,12 @@ def item_amounts(pages, lines, proposed_headers):
                 ):
                     corroborated += 1
                 total_ht += amount
-                total_vat += (amount * rate / 100).quantize(
+                tax = (amount * rate / 100).quantize(
                     Decimal(".01"), rounding=ROUND_HALF_UP
+                )
+                total_vat += tax
+                breakdown.append(
+                    f"p. {page} · {amount:.2f} × {rate} % = {tax:.2f} de TVA"
                 )
                 count += 1
             if not count or (not basis_confirmed and not corroborated):
@@ -265,7 +270,7 @@ def item_amounts(pages, lines, proposed_headers):
         )
         return (
             {},
-            f"Facture incomplète. Page(s) manquante(s) : {missing}.{detail} Importez toutes les pages dans un même PDF pour remplir les totaux de la facture.",
+            f"Facture incomplète. Page(s) manquante(s) · {missing}.{detail} Importez les autres photos dans le même mode ou fournissez un PDF complet.",
         )
     full_length = sum(
         len(text.strip()) + 1
@@ -290,8 +295,9 @@ def item_amounts(pages, lines, proposed_headers):
         },
         "total": {
             **common,
+            "breakdown": breakdown,
             "value": format(total_ht + total_vat, ".2f"),
-            "formula": "Somme des lignes HT + TVA",
+            "formula": f"{total_ht:.2f} HT + {total_vat:.2f} TVA = {total_ht + total_vat:.2f} TTC",
         },
     }, None
 
@@ -324,7 +330,8 @@ def reconcile_amounts(fields, pages, lines, proposed_headers=()):
                         amounts = {
                             "total": {
                                 "value": format(money(total), "f"),
-                                "formula": f"Somme des {len(price_lines)} prix",
+                                "formula": " + ".join(match[1] for match in price_lines)
+                                + f" = {total:.2f}",
                                 "page": pages[0]["page"],
                                 "engine": "Calcul local",
                             }
@@ -366,6 +373,8 @@ def reconcile_amounts(fields, pages, lines, proposed_headers=()):
 def explain_missing(fields, lines, searched, conflicting):
     missing = [key for key in FIELD_LABELS if key not in fields]
     if not missing:
+        if conflicting:
+            return "Les montants lus se contredisent. Vérifiez les lignes HT, TVA et TTC dans l’original."
         return "Tous les champs de la fiche sont renseignés."
     message = [
         "Champs encore vides · " + ", ".join(FIELD_LABELS[key] for key in missing) + "."
