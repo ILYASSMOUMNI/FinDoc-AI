@@ -88,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
                     mimetypes.guess_type(file)[0] + "; charset=utf-8",
                 )
             if path.path == "/api/health":
+                from findoc.paddle_vl import available, ready
                 from findoc.ocr import languages
                 from findoc.pipeline import active_policy
 
@@ -110,6 +111,8 @@ class Handler(BaseHTTPRequestHandler):
                         if alive and langs and all(models.values())
                         else "degraded",
                         "workers": alive,
+                        "paddle_vl": available(),
+                        "paddle_vl_ready": ready(),
                         "tesseract_languages": langs,
                         "model_directories": models,
                     },
@@ -240,6 +243,11 @@ class Handler(BaseHTTPRequestHandler):
             obj = json.loads(body)
             if not isinstance(obj, dict):
                 raise ValueError("Objet JSON attendu")
+            if path.path == "/api/paddle-vl/prepare":
+                from findoc.paddle_vl import prepare
+
+                prepare()
+                return self.reply(200, {"ready": True})
             if match := re.fullmatch(r"/api/documents/(\d+)/verify", path.path):
                 store.verify(
                     int(match[1]),
@@ -345,6 +353,9 @@ def serve(host="127.0.0.1", port=8765, workers=1):
         server.server_close()
         for thread in threads:
             thread.join()
+        from findoc.paddle_vl import _worker
+
+        _worker.close()
 
 
 def main():

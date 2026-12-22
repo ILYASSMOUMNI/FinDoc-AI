@@ -2,20 +2,24 @@
 
 FinDoc AI transforme des factures, reçus et états financiers en données consultables. L’utilisateur importe un PDF ou une image, compare les résultats à l’original et peut interroger le document. L’application calcule les montants manquants quand les données le permettent et signale les écarts à vérifier.
 
+## Graphiques pour la soutenance
+
+[Diaporama consultable hors ligne](notebooks/soutenance/visite.html) · [Index des notebooks](notebooks/soutenance/README.md) · [Courbes et matrice de LayoutLMv3 Large](notebooks/soutenance/04_layoutlmv3_large.ipynb)
+
 ## Pourquoi avoir choisi LayoutLMv3 Large alors que PaddleOCR a obtenu un meilleur score ?
 
 ### Réponse courte à donner au jury
 
-> Sur notre jeu de validation, PaddleOCR associé à nos règles d’extraction obtient le meilleur micro-F1, avec 90,16 %. Nous avons choisi LayoutLMv3 Large comme modèle complémentaire pour étudier comment le texte, l’image et la position des mots permettent d’identifier les champs d’une facture. Nous l’avons adapté à nos neuf champs et déployé sur CPU. La quantification INT8 a réduit sa latence médiane de 39 % avec une baisse de 0,05 point de micro-F1. Pour décider si ce modèle améliore le système complet, il reste à comparer les deux approches et leur combinaison sur le jeu de test réservé.
+> Parmi les six méthodes du rapport 09, PP-OCRv5 associé à nos règles obtient le meilleur micro-F1, avec 90,16 %. La comparaison élargie à PaddleOCR-VL donne 94,13 % pour ce dernier en réévaluant ses prédictions avec la même métrique. Nous avons choisi LayoutLMv3 Large comme modèle complémentaire pour étudier comment le texte, l’image et la position des mots permettent d’identifier les champs d’une facture. Nous l’avons adapté à nos neuf champs et déployé sur CPU. La quantification INT8 a réduit sa latence médiane de 39 % avec une baisse de 0,05 point de micro-F1. Pour décider si ce modèle améliore le système complet, il reste à comparer les deux approches et leur combinaison sur le jeu de test réservé.
 
 ### Ce que montrent les expériences
 
 | Question | Réponse défendable |
 |---|---|
-| Qui obtient le meilleur score global d’extraction ? | PaddleOCR suivi des règles d’extraction. Si le micro-F1 de validation était notre seul critère, ce serait le choix à privilégier. |
+| Qui obtient le meilleur score global d’extraction ? | PP-OCRv5 dans le rapport 09 et PaddleOCR-VL dans la comparaison élargie. La médiane de PaddleOCR-VL atteint 7,57 secondes par page dans son environnement de mesure. |
 | Pourquoi le score de PaddleOCR est-il comparable ? | Le benchmark mesure les **champs extraits**. Après la reconnaissance du texte, le code applique les règles de FinDoc AI pour obtenir les champs. Le score de 90,16 % porte donc sur cette chaîne complète. |
 | Pourquoi essayer LayoutLMv3 ? | Il apprend à attribuer un rôle aux mots selon leur contexte et leur emplacement. Sur une facture, deux noms d’entreprises peuvent correspondre au fournisseur et au client. Leur position peut aider à les distinguer. |
-| Pourquoi la version Large ? | Le carnet 10 propose une sélection entre **Base et Large** selon le micro-F1 de validation, avec un choix manuel possible. Le manifeste confirme que Large a été exporté. Pour affirmer qu’il a dépassé Base, il faut présenter les deux scores du rapport 09. |
+| Pourquoi la version Large ? | Le carnet 10 propose une sélection entre **Base et Large** selon le micro-F1 de validation, avec un choix manuel possible. Le manifeste confirme que Large a été exporté. Large atteint 76,77 % contre 74,16 % pour Base sur la validation du rapport 09. |
 | Qu’a-t-on prouvé avec INT8 ? | Sur le CPU de Colab, la version quantifiée de LayoutLMv3 Large est plus rapide que sa version PyTorch. Ce test ne mesure pas sa vitesse relative à PaddleOCR. |
 
 **Exemple à montrer.** Importer la [facture basse résolution](findoc/static/facture-demo-basse-resolution.jpg) en modes Équilibré puis Haute précision. Lors de l’essai local, le modèle INT8 a récupéré le client « Coop Rabat », omis par Tesseract et les règles. Le total avait encore besoin d’une correction. Cet exemple illustre une contribution possible du modèle sur une facture précise. La comparaison avec PaddleOCR repose sur le benchmark.
@@ -27,6 +31,37 @@ FinDoc AI transforme des factures, reçus et états financiers en données consu
 3. **Calcul et contrôle.** Deux lignes « Prix 200 » et « Prix 100 » donnent un total proposé de 300 si les prix sont comparables et sans ajustement ambigu. Sur les tableaux compatibles, le système additionne les montants HT et calcule la TVA par ligne. Les corrections automatiques affichent la valeur d’origine.
 4. **Complétion.** Sur demande, GPT-OSS 20B via Groq cherche les champs manquants dans des extraits du texte. FinDoc AI vérifie les valeurs proposées dans la source et effectue les calculs localement.
 5. **Assistant.** L’utilisateur sélectionne un document, consulte les pages citées et peut comparer des exercices, calculer une marge nette ou vérifier l’équilibre du bilan. Les sommes globales de factures utilisent les montants vérifiés.
+
+### Démonstration de PaddleOCR-VL sur le PC
+
+Sélectionner **PaddleOCR-VL 1.5 · local**, cliquer sur **Précharger PaddleOCR-VL**, attendre la confirmation puis choisir **Essayer une facture exemple**. Ouvrir **Texte source** pour comparer les lectures. Le [module local](findoc/paddle_vl.py) utilise [les poids GGUF de PaddlePaddle](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5-GGUF) et llama.cpp en mode hors ligne. Tesseract fournit les positions des mots et complète les champs absents. Les règles de [pipeline.py](findoc/pipeline.py) comparent les valeurs et vérifient les montants. Les PDF au texte exploitable gardent leur lecture directe.
+
+> Sur la facture de démonstration MA-41-000068, les neuf champs correspondent aux annotations, dont le TTC de 32 779,24 MAD. Avec la GTX 1650 Max-Q, le traitement est passé de 83,18 s avec chargement à 13,47 s après préchargement. La transcription est identique. Le préchargement prend environ 72 s et se partage entre les scans. Sur la deuxième facture basse résolution MA-41-000033, le traitement a pris 6,50 s avec neuf champs corrects. Ces deux mesures excluent la réutilisation de transcriptions en cache et ne suffisent pas à généraliser les performances. Le micro-F1 de 94,13 % concerne la chaîne Colab du carnet 08, qui utilisait une autre configuration avec détection de mise en page.
+
+## Comment avons-nous traité les données ?
+
+**Augmentation hors ligne.** Dans [research/data.py](research/data.py), la fonction `invoice()` utilise Pillow et NumPy pour simuler les conditions de prise de vue. Pour chaque page synthétique, un tirage reproductible conserve l’image propre ou applique une dégradation parmi cinq possibles. La rotation de 90° est une transformation géométrique et entraîne aussi la rotation des boîtes des mots. Les autres variantes simulent une ombre, un flou gaussien, une résolution divisée par deux ou une forte compression JPEG. Le générateur crée une seule version par page.
+
+**Répartition des données.** Le générateur sépare les 12 familles de factures synthétiques en 8 pour l’entraînement, 2 pour la validation et 2 pour le test. [research/assemble.py](research/assemble.py) contrôle les doublons et rapproche les images similaires pour limiter les fuites entre partitions. Sur 813 pages synthétiques locales, 17 ont été mises en attente de vérification.
+
+| Corpus | Entraînement | Validation | Test |
+|---|---:|---:|---:|
+| Synthétique local après contrôle, 796 pages | 541 (67,96 %) | 125 (15,70 %) | 130 (16,33 %) |
+| CORD v2 avant contrôle, 1 000 reçus | 800 (80 %) | 100 (10 %) | 100 (10 %) |
+
+Le [manifeste Colab](https://drive.google.com/file/d/1ZplyiRw5N0CBeRTZqsPZMrHmNCim27AK/view) confirme les effectifs du **jeu mixte après contrôle**. La répartition synthétique locale ci-dessus diffère de celle de Colab.
+
+| Pages Colab | Entraînement | Validation | Test |
+|---|---:|---:|---:|
+| Synthétiques | 547 | 131 | 130 |
+| CORD | 771 | 99 | 100 |
+| **Total sur 1 778** | **1 318 (74,13 %)** | **230 (12,94 %)** | **230 (12,94 %)** |
+
+**Préparation du modèle.** [research/public_data.py](research/public_data.py) importe les annotations CORD. [findoc/ocr.py](findoc/ocr.py) corrige l’orientation et teste une amélioration du contraste par CLAHE si nécessaire. [research/training.py](research/training.py) prépare les images, les mots et leurs coordonnées normalisées de 0 à 1 000. Les étiquettes BIO indiquent le début, la suite ou l’extérieur d’un champ.
+
+### À dire devant le jury
+
+> Nous avons simulé des défauts de prise de vue dès la génération des factures pour exposer le modèle à des images de qualité variable. Par exemple, quand on tourne une page, on tourne aussi les coordonnées des mots pour garder les annotations alignées. Nous avons séparé les factures par famille pour tester le modèle sur des mises en page inédites. Sur Colab, nous avions 1 778 pages après contrôle, soit environ 74 % pour l’entraînement, 13 % pour la validation et 13 % pour le test.
 
 ## Comment avons-nous entraîné les modèles ?
 
@@ -43,6 +78,8 @@ Nous avons utilisé le **transfert d’apprentissage** sur Google Colab avec PyT
 | Système évalué | Indicateur | Résultat |
 |---|---|---:|
 | PaddleOCR + règles | Micro-F1 des champs | **90,16 %** |
+| PaddleOCR-VL + règles | Micro-F1 recalculé sur les prédictions du 08 | 94,13 % |
+| LayoutLMv3 Base | Micro-F1 des champs | 74,16 % |
 | LayoutLMv3 Large PyTorch | Micro-F1 des champs | 76,77 % |
 | LayoutLMv3 Large INT8 | Micro-F1 des champs | 76,72 % |
 | Donut | Exactitude numérique | **88,79 %** |
@@ -52,7 +89,7 @@ Le **micro-F1** combine précision et rappel en regroupant les décisions sur le
 
 La latence médiane de LayoutLMv3 Large passe de **2,00 s à 1,22 s par page** sur CPU dans Colab, soit 0,78 s économisée par page. L’écart de micro-F1 entre PaddleOCR avec règles et LayoutLMv3 Large INT8 est de **13,44 points** en faveur de PaddleOCR avec règles.
 
-L’[évaluation locale du mode Haute précision](reports/local-test/README.md) sur 230 pages de test reconstituées donne **88,00 % de micro-F1**, avec 95,53 % sur 130 pages synthétiques et 32,97 % sur 100 reçus CORD. L’exactitude numérique globale atteint 64,49 %. Le manifeste complet de Colab reste à comparer pour confirmer l’identité exacte de la partition. [Suivi des expériences](PROGRESS.md) · [Rapport 09](https://drive.google.com/file/d/1QEHQfK3gYKp6xWuMYNpxXZm-CReqSyGZ/view) · [Rapport 10](https://drive.google.com/file/d/1Sj1JzcTJGcaC-7mfLeONG46DfYA3mAY_/view)
+L’[évaluation locale du mode Haute précision](reports/local-test/README.md) sur 230 pages de test reconstituées donne **88,00 % de micro-F1**, avec 95,53 % sur 130 pages synthétiques et 32,97 % sur 100 reçus CORD. L’exactitude numérique globale atteint 64,49 %. Les 230 identifiants de page et les valeurs de référence concordent avec le manifeste Colab. Les 130 fichiers synthétiques locaux ont des empreintes différentes de celles de Colab. [Suivi des expériences](PROGRESS.md) · [Rapport 09](https://drive.google.com/file/d/1QEHQfK3gYKp6xWuMYNpxXZm-CReqSyGZ/view) · [Rapport 10](https://drive.google.com/file/d/1Sj1JzcTJGcaC-7mfLeONG46DfYA3mAY_/view)
 
 ## Où se trouve le code ?
 

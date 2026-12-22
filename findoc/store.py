@@ -93,7 +93,7 @@ def initialize():
 
 
 def submit(name, mode, content):
-    if mode not in {"fast", "balanced", "high", "hybrid"}:
+    if mode not in {"fast", "balanced", "high", "hybrid", "paddle-vl"}:
         raise ValueError("Mode inconnu")
     if not content.startswith(
         (
@@ -120,6 +120,26 @@ def enqueue(c, name, mode, content):
     return c.execute(
         "SELECT id FROM documents WHERE digest=? AND mode=?", (fingerprint, mode)
     ).fetchone()[0]
+
+
+def cached_vl(image):
+    """Reuse only successful transcriptions of the exact same oriented pixels."""
+    from findoc import paddle_vl
+
+    pixels = hashlib.sha256(image.tobytes()).hexdigest()
+    key = json.dumps(["vl-1.5-b13548-v1", image.mode, image.size, pixels])
+    with db() as c:
+        hit = c.execute(
+            "SELECT payload FROM cached_pages WHERE cache_key=?", (key,)
+        ).fetchone()
+    if hit:
+        return json.loads(hit[0]), True
+    text = paddle_vl.read(image)
+    with db() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO cached_pages VALUES(?,?)", (key, json.dumps(text))
+        )
+    return text, False
 
 
 def cached_ocr(identity, number, image, preprocess):

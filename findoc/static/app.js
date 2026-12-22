@@ -1,8 +1,9 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const modes = { fast: "Rapide", balanced: "Équilibré", high: "Haute précision", hybrid: "PP-OCR + LayoutLMv3" };
+const modes = { fast: "Rapide", balanced: "Équilibré", high: "Haute précision", hybrid: "PP-OCR + LayoutLMv3", "paddle-vl": "PaddleOCR-VL 1.5 · local" };
 const modeHints = {
+  "paddle-vl": "Le premier scan charge le modèle. Tu peux aussi le préparer à l’avance. Les PDF avec texte lisible gardent leur texte original.",
   hybrid: "Mode expérimental pour les scans. PP-OCRv4 et LayoutLMv3 INT8 sur CPU.",
   fast: "Privilégie un temps de traitement court.",
   balanced: "Compromis entre précision et temps de traitement.",
@@ -247,6 +248,11 @@ function evidencePages(pages) {
     );
     if (page.models_run?.length) {
       details.append(element("p", "Modèles exécutés · " + page.models_run.join(", "), "hint"));
+    }
+    if (page.tesseract_text) {
+      const original = element("pre", page.tesseract_text);
+      original.dir = "auto";
+      details.append(element("h4", "Lecture complémentaire · Tesseract"), original);
     }
     pane.append(details);
   }
@@ -591,7 +597,7 @@ function originalPreview(doc, targetPage) {
     context.clearRect(0, 0, 1000, 1000);
     if (!box) return;
     const source = selected?.result?.pages?.[number - 1];
-    const angle = source?.engine === "tesseract" ? source.orientation || 0 : 0;
+    const angle = source?.engine === "tesseract" || source?.tesseract_text != null ? source.orientation || 0 : 0;
     context.save();
     context.translate(500, 500);
     context.rotate(-angle * Math.PI / 180);
@@ -696,10 +702,18 @@ function renderReview(doc, targetPage) {
     content.replaceChildren(state, originalPreview(doc, targetPage), results);
   }
   if (!doc.result || ["queued", "processing", "failed"].includes(doc.status)) {
+    if (doc.mode === "paddle-vl" && doc.status === "processing") {
+      results.append(element("p", "Lecture locale en cours. Le premier chargement de PaddleOCR-VL peut prendre quelques minutes.", "hint"));
+    }
     results.append(element("p", doc.error || "Les données extraites s’afficheront à la fin du traitement.", doc.error ? "notice error" : "hint"));
     return;
   }
   const modelsRun = [...new Set((doc.result.pages || []).flatMap((page) => page.models_run || []))];
+  const reused = doc.result.pages?.filter(page => page.vl_cached).length;
+  if (reused) results.append(element("p", "PaddleOCR-VL · transcription locale réutilisée sur " + reused + " page(s) identique(s).", "hint"));
+  if (doc.mode === "paddle-vl" && doc.result.pages?.every(page => page.engine === "pdf")) {
+    results.append(element("p", "Texte du PDF lu directement. PaddleOCR-VL intervient sur les pages scannées.", "hint"));
+  }
   if (modelsRun.length) results.append(element("p", "Modèles exécutés · " + modelsRun.join(", "), "hint"));
   const reviewIssues = (doc.result.issues || []).flatMap((issue) => {
     const legacy = issue.match(/^Champ manquant · (\w+)$/);
@@ -808,7 +822,39 @@ async function ask(event) {
   }
 }
 
-$("mode").addEventListener("change", () => { $("mode-hint").textContent = modeHints[$("mode").value]; });
+let preparingVL = false;
+function showVLStatus(ready) {
+  const active = $("mode").value === "paddle-vl";
+  $("prepare-vl").hidden = !active || ready || preparingVL;
+  $("vl-status").hidden = !active;
+  $("vl-status").textContent = preparingVL
+    ? "Préparation en cours… Tu peux déjà importer un document."
+    : ready ? "PaddleOCR-VL est prêt. Libération après 10 minutes d’inactivité." : "";
+}
+async function refreshVL() {
+  if ($("mode").value !== "paddle-vl") return showVLStatus(false);
+  if (!preparingVL) showVLStatus((await api("/api/health").catch(() => ({}))).paddle_vl_ready);
+}
+$("mode").addEventListener("change", () => {
+  $("mode-hint").textContent = modeHints[$("mode").value];
+  refreshVL();
+});
+$("prepare-vl").addEventListener("click", async () => {
+  preparingVL = true;
+  showVLStatus(false);
+  try {
+    await api("/api/paddle-vl/prepare", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    preparingVL = false;
+    showVLStatus(true);
+  } catch {
+    preparingVL = false;
+    showVLStatus(false);
+    $("vl-status").textContent = "Préchargement indisponible. Un nouvel essai sera fait au prochain scan.";
+  }
+});
+window.setInterval(() => {
+  if (!document.hidden && $("mode").value === "paddle-vl") refreshVL();
+}, 20000);
 $("browse").addEventListener("click", () => $("files").click());
 $("files").addEventListener("change", () => upload($("files").files));
 async function loadDemo(event) {
@@ -883,5 +929,10 @@ function startUpdates() {
 window.addEventListener("hashchange", setView);
 window.addEventListener("focus", refreshActive);
 setView();
+api("/api/health").then(health => {
+  const option = $("mode").querySelector('[value="paddle-vl"]');
+  option.disabled = !health.paddle_vl;
+  if (option.disabled) option.textContent = "PaddleOCR-VL · non installé";
+}).catch(() => {});
 loadList();
 startUpdates();

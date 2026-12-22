@@ -1,5 +1,6 @@
 import os
 import json
+import subprocess
 import threading
 import time
 from contextlib import closing
@@ -193,12 +194,14 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
     statement_reader = StatementReader()
     tables = []
     disagreements = {}
+    vl_failed = False
     times = {"ocr_ms": 0.0, "extraction_ms": 0.0}
     route = policy.get("modes", {}).get(mode, {})
     if mode == "hybrid" and not route:
         route = {**policy.get("modes", {}).get("high", {}), "ocr": "ppocr-local"}
     for number, (image, native) in enumerate(page_input(Path(path)), 1):
         models_run = []
+        extra_fields = {}
         ts = time.perf_counter()
         page = native
         if page is None:
@@ -233,6 +236,41 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
                     )
                 else:
                     image, page = recognize(image, preprocess=mode != "fast")
+            if mode == "paddle-vl" and not vl_failed:
+                from findoc import paddle_vl
+
+                try:
+                    if cache_identity:
+                        from findoc.store import cached_vl
+
+                        text, cached = cached_vl(image)
+                    else:
+                        text, cached = paddle_vl.read(image), False
+                except (
+                    OSError,
+                    RuntimeError,
+                    ValueError,
+                    subprocess.SubprocessError,
+                ) as exc:
+                    vl_failed = True
+                    notes.append(
+                        f"Page {number} · PaddleOCR-VL indisponible ({type(exc).__name__}). "
+                        "Tesseract prend le relais pour les scans restants."
+                    )
+                else:
+                    # Use the aligned Tesseract boxes for highlights and statement rows.
+                    # Never assign Tesseract confidence scores to generated text.
+                    extra_fields = core.extract_fields(page["text"])
+                    page = {
+                        **page,
+                        "tesseract_text": page["text"],
+                        "vl_cached": cached,
+                        "text": text,
+                        "engine": paddle_vl.ENGINE,
+                        "scores": [],
+                    }
+                    if not cached:
+                        models_run.append(paddle_vl.ENGINE)
         times["ocr_ms"] += (time.perf_counter() - ts) * 1000
         ts = time.perf_counter()
         page_tables = statement_reader.read(page, number)
@@ -244,7 +282,7 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
                     "page": number,
                     "type": "statement",
                     "language": core.language(page["text"]),
-                    "models_run": [],
+                    "models_run": models_run,
                 }
             )
             times["extraction_ms"] += (time.perf_counter() - ts) * 1000
@@ -260,6 +298,14 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
             for k, v in pred.items()
         }
         # Second stage is selective. Financial values generated without independent evidence require review.
+        for k, v in extra_fields.items():
+            if k not in local:
+                local[k] = (v, "tesseract", None)
+            elif local[k][0] != v:
+                disagreements.setdefault(k, []).append(
+                    dict(value=v, engine="tesseract", page=number)
+                )
+                notes.append(f"Page {number} · désaccord sur {k}")
         for slot in ("primary", "secondary"):
             spec = route.get(slot)
             if not spec or (
@@ -325,6 +371,8 @@ def process(path, mode="balanced", policy=None, cache_identity=None):
     times["end_to_end_ms"] = (time.perf_counter() - t0) * 1000
     if statement_reader.detected:
         issues = [issue for table in tables for issue in table["issues"]]
+        if vl_failed:
+            issues.extend(notes)
         issues += statement_issues(tables)
         if not tables:
             issues.append("État financier détecté. Aucune ligne de tableau lisible.")

@@ -63,6 +63,106 @@ class Workbench(unittest.TestCase):
         page = dict(words=["Atlas", "SARL"], boxes=[[2, 10, 50, 20], [55, 10, 85, 20]])
         self.assertEqual(locate_field(page, "supplier", "Atlas SARL"), [2, 10, 85, 20])
 
+    def test_paddle_vl_local(self):
+        from findoc.pipeline import process
+        from findoc.paddle_vl import ENGINE, transcript
+        from PIL import Image
+
+        self.assertEqual(
+            transcript("Total   : 120.00\r\n"),
+            "Total : 120.00",
+        )
+        with self.assertRaises(ValueError):
+            transcript("  \n")
+
+        img = Image.new("RGB", (100, 100))
+        ocr = dict(
+            engine="tesseract",
+            text=TEXT.replace("Atlas", "At1as"),
+            words=[],
+            boxes=[],
+            scores=[95],
+            orientation=0,
+        )
+        with (
+            patch("findoc.pipeline.page_input", return_value=[(img, None)]),
+            patch("findoc.pipeline.recognize", return_value=(img, ocr)),
+            patch("findoc.paddle_vl.read", return_value=TEXT) as read,
+        ):
+            result = process("test.png", "paddle-vl", {})
+            self.assertEqual(result["sources"]["supplier"]["engine"], ENGINE)
+            self.assertEqual(result["fields"]["supplier"], "Atlas SARL")
+            self.assertEqual(
+                result["disagreements"]["supplier"][0]["value"], "At1as SARL"
+            )
+            self.assertEqual(result["pages"][0]["models_run"], [ENGINE])
+            self.assertEqual(result["pages"][0]["scores"], [])
+            self.assertEqual(ocr["engine"], "tesseract")
+            read.side_effect = RuntimeError("unavailable")
+            result = process("test.png", "paddle-vl", {})
+            self.assertEqual(result["pages"][0]["engine"], "tesseract")
+            self.assertTrue(
+                any("prend le relais" in issue for issue in result["issues"])
+            )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("findoc.paddle_vl.read") as read,
+        ):
+            path = Path(tmp) / "invoice.pdf"
+            path.write_bytes(pdf_bytes())
+            result = process(path, "paddle-vl", {})
+            read.assert_not_called()
+            self.assertEqual(result["pages"][0]["engine"], "pdf")
+
+    def test_vl_cache_is_pixel_specific(self):
+        from PIL import Image
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, FINDOC_HOME=tmp),
+            patch("findoc.paddle_vl.read", side_effect=[RuntimeError(), TEXT, "Autre"]),
+        ):
+            store.initialize()
+            image = Image.new("RGB", (12, 12))
+            with self.assertRaises(RuntimeError):
+                store.cached_vl(image)
+            self.assertEqual(store.cached_vl(image), (TEXT, False))
+            self.assertEqual(store.cached_vl(image.copy()), (TEXT, True))
+            image.putpixel((0, 0), (255, 255, 255))
+            self.assertEqual(store.cached_vl(image), ("Autre", False))
+
+    def test_vl_reuses_worker_and_rejects_truncated_text(self):
+        from findoc.paddle_vl import Worker
+        from PIL import Image
+        from unittest.mock import Mock
+
+        worker = Worker()
+        proc = Mock()
+        proc.poll.return_value = None
+        img = Image.new("RGB", (12, 12))
+        complete = {
+            "choices": [{"finish_reason": "stop", "message": {"content": TEXT}}]
+        }
+        partial = {
+            "choices": [{"finish_reason": "length", "message": {"content": "Total"}}]
+        }
+        with (
+            patch.object(
+                worker, "_start", side_effect=lambda: setattr(worker, "proc", proc)
+            ) as start,
+            patch.object(
+                worker, "_request", side_effect=[complete, complete, partial]
+            ) as request,
+        ):
+            worker.run()
+            self.assertEqual(worker.run(img), TEXT)
+            self.assertFalse(request.call_args.args[0]["cache_prompt"])
+            with self.assertRaises(ValueError):
+                worker.run(img)
+            start.assert_called_once()
+            proc.kill.assert_called_once()
+            self.assertFalse(worker.ready)
+
     def test_join_numbered_images(self):
         from PIL import Image
         from findoc.pipeline import invoice_part

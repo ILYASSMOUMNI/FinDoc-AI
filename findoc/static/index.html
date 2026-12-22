@@ -35,8 +35,11 @@
             <option value="balanced" selected>Équilibré</option>
             <option value="high">Haute précision</option>
             <option value="hybrid">PP-OCR + LayoutLMv3</option>
+            <option value="paddle-vl" disabled>PaddleOCR-VL 1.5 · local</option>
           </select></div>
           <p id="mode-hint" class="hint">Compromis entre précision et temps de traitement.</p>
+          <button id="prepare-vl" class="button secondary" type="button" hidden>Précharger PaddleOCR-VL</button>
+          <p id="vl-status" class="hint" role="status" hidden></p>
           <div class="demo-buttons">
             <button class="button secondary" id="load-example" type="button" data-demo="facture-demo.jpg">Essayer une facture exemple</button>
             <button class="button secondary" type="button" data-demo="etats-financiers-demo.pdf">Essayer un état financier</button>
