@@ -1,0 +1,642 @@
+\documentclass[12pt,a4paper]{report}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[french]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[left=2.4cm, right=2.2cm, top=2.2cm, bottom=2.2cm]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{babel, arrows.meta, positioning, shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{hyperref}
+
+% ── Configuration de hyperref (supprime les cadres rouges) ───────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=black,
+    citecolor=black
+}
+
+% ── Couleurs (identiques au modèle EMSI / Honoris) ───────────────────────────
+\definecolor{emsigreen}{RGB}{0, 160, 70}     % Bande verte EMSI
+\definecolor{emsidark}{RGB}{0, 110, 50}      % Vert foncé pour titres/graphes
+\definecolor{honorisred}{RGB}{180, 30, 40}   % Rouge Honoris
+\definecolor{softgray}{RGB}{245, 247, 246}   % Fond léger pour schémas
+
+% ── Mise en forme compacte et soignée des chapitres ──────────────────────────
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{emsidark}}
+  {\large\MakeUppercase{\chaptertitlename}~\thechapter}
+  {4pt}
+  {\LARGE}
+  [\vspace{2pt}{\color{emsigreen}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-14pt}{14pt}
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+
+% ── En-têtes et pieds de page ────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}FinDoc AI -- Vision par Ordinateur (Sujet 4)}
+\fancyhead[R]{\small\color{gray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{15pt}
+
+\setstretch{1.06}
+\setlist{nosep, leftmargin=1.5em}
+
+\title{FinDoc AI : Extraction et vérification intelligente de documents financiers}
+\author{Houda Lamrabet \and Iliass Moumni}
+\date{}
+
+\begin{document}
+
+% ==============================================================================
+% PAGE DE GARDE (Modèle EMSI / Honoris)
+% ==============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+
+% ── Bande verte verticale (côté gauche) ──────────────────────────────────────
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[emsigreen]
+    (current page.north west)
+    rectangle
+    ([xshift=0.8cm] current page.south west);
+\end{tikzpicture}
+
+% ── En-tête : logos ──────────────────────────────────────────────────────────
+\noindent
+\begin{tabularx}{\textwidth}{@{}X r@{}}
+  \includegraphics[height=1.8cm]{logoEmsi.png}   % Ajustez le chemin si nécessaire
+  &
+  \includegraphics[height=1.8cm]{honoris.png}    % Ajustez le chemin si nécessaire
+\end{tabularx}
+
+\vspace{2.2cm}
+
+% ── Bloc titre ───────────────────────────────────────────────────────────────
+\begin{center}
+  {\Large\bfseries Rapport de Projet -- Vision par Ordinateur}
+
+  \vspace{0.35cm}
+  {\large\bfseries 5\textsuperscript{ème} année}
+
+  \vspace{0.35cm}
+  {\large\bfseries Ingénierie Informatique et Réseaux (5IIR)}
+
+  \vspace{1.3cm}
+  \noindent\rule{0.25\textwidth}{0.4pt}\quad
+  {\bfseries Sous le thème}
+  \quad\rule{0.25\textwidth}{0.4pt}
+
+  \vspace{1.0cm}
+  {\fontsize{19}{24}\selectfont\bfseries
+   \parbox{0.88\textwidth}{\centering
+     FinDoc AI : Extraction et vérification intelligente de documents financiers (Images \& PDF)
+   }}
+
+  \vspace{0.5cm}
+  {\normalsize\itshape Sujet 4 : OCR-Based Information Extraction from Images and PDFs}
+\end{center}
+
+\vspace{1.8cm}
+
+\noindent
+\begin{minipage}[t]{0.45\textwidth}
+\textbf{Réalisé par :}\\[0.25cm]
+Houda Lamrabet\\[0.1cm]
+Iliass Moumni
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.45\textwidth}
+\raggedleft
+\textbf{Encadré par :}\\[0.25cm]
+Pr. [Nom de l'encadrant]
+\end{minipage}
+
+\vfill
+
+\begin{center}
+\textbf{Année Universitaire : 2025/2026}
+\end{center}
+\end{titlepage}
+
+% ==============================================================================
+% REMERCIEMENTS
+% ==============================================================================
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\markboth{Remerciements}{}
+
+Tout projet d'ingénierie de cette envergure est le fruit d'un accompagnement pédagogique exigeant, d'échanges constructifs et d'un travail d'équipe soutenu. Nous tenons à exprimer notre sincère gratitude à toutes les personnes qui ont contribué à son aboutissement.
+
+Nous remercions chaleureusement notre encadrant du module de Vision par Ordinateur pour ses orientations méthodologiques, sa disponibilité et la rigueur scientifique qu'il nous a encouragés à appliquer tout au long de la conception, de l'expérimentation et de la validation de \textbf{FinDoc AI}.
+
+Nous adressons également nos vifs remerciements à l'ensemble du corps professoral et administratif de l'École Marocaine des Sciences de l'Ingénieur (EMSI) pour la qualité de la formation reçue au cours de notre cursus d'ingénieur en Informatique et Réseaux, ainsi que pour les fondements techniques qui nous ont permis de mener à bien ce travail.
+
+Nos remerciements vont enfin à nos familles et à nos camarades de promotion pour leur soutien constant, leur bienveillance et leur encouragement durant toute la réalisation de ce projet.
+
+% ==============================================================================
+% RÉSUMÉ & ABSTRACT (regroupés sur une seule page)
+% ==============================================================================
+\chapter*{Résumé \& Abstract}
+\addcontentsline{toc}{chapter}{Résumé \& Abstract}
+\markboth{Résumé \& Abstract}{}
+
+\section*{Résumé}
+La dématérialisation des pièces financières -- factures, reçus et états financiers -- reste complexe en vision par ordinateur en raison de la diversité des mises en page, des dégradations de numérisation (rotation, flou, ombres, compression) et de l'exigence de tolérance zéro sur les montants. Dans le cadre du Sujet~4 (\emph{OCR-Based Information Extraction from Images and PDFs}), nous avons conçu \textbf{FinDoc AI}, une plateforme complète d'extraction, de vérification comptable et d'interrogation de documents financiers.
+
+Le système associe un socle local exécutable sur CPU (rendu PDF \texttt{pypdfium2}, orientation OSD, contraste OpenCV CLAHE conditionnel, OCR Tesseract et règles décimales strictes) à un pipeline expérimental GPU sur Google Colab (11 notebooks reproductibles). Sur un corpus mixte audité de 1\,778 pages (factures marocaines synthétiques FR/EN et reçus réels CORD~v2), huit approches ont été comparées : PP-OCRv5 avec règles atteint 90,16\,\% de micro-F1 (94,13\,\% pour PaddleOCR-VL), Donut obtient 88,79\,\% d'exactitude numérique, et la quantification ONNX INT8 de LayoutLMv3 Large réduit la latence CPU de 39\,\% (2,00\,s $\rightarrow$ 1,22\,s/page) pour seulement $-0{,}05$\,pt de F1. L'application web livrée intègre ce modèle INT8, des contrôles comptables déterministes ($\text{HT}+\text{TVA}=\text{TTC}$), la revue humaine sourcée et un assistant BM25/SQL sans hallucination.
+
+\vspace{0.15cm}
+\noindent\textbf{Mots clés :} Vision par ordinateur, OCR, Extraction documentaire, OpenCV, Tesseract, PaddleOCR, LayoutLMv3, Donut, ONNX INT8, Documents financiers.
+
+\vspace{0.25cm}
+\noindent\rule{\textwidth}{0.4pt}
+
+\section*{Abstract}
+Extracting structured data from financial documents -- invoices, receipts, and financial statements -- remains challenging due to heterogeneous layouts, scan degradations (skew, blur, shadows, low resolution), and zero tolerance for numerical errors. Addressing Subject~4 (\emph{OCR-Based Information Extraction from Images and PDFs}), we developed \textbf{FinDoc AI}, an end-to-end extraction, accounting verification, and analysis workbench.
+
+The system pairs a local CPU pipeline (PDF rendering via \texttt{pypdfium2}, Tesseract OSD rotation, conditional OpenCV CLAHE, OCR, and strict decimal rules) with a reproducible Colab GPU suite (11 notebooks). Evaluated on a leakage-audited mixed corpus of 1,778 pages (synthetic Moroccan FR/EN invoices and real CORD~v2 receipts), eight extraction pipelines were benchmarked: PP-OCRv5 with rules reached 90.16\% micro-F1 (94.13\% for PaddleOCR-VL), Donut achieved 88.79\% numeric accuracy, and ONNX dynamic INT8 quantization of LayoutLMv3 Large cut median CPU latency by 39\% (2.00\,s to 1.22\,s/page) with only a 0.05-point micro-F1 drop. The local web app integrates LayoutLMv3 Large INT8, deterministic accounting checks, source-highlighted review, and a BM25/SQL financial assistant.
+
+\vspace{0.15cm}
+\noindent\textbf{Keywords:} Computer Vision, OCR, Document Information Extraction, OpenCV, Tesseract, PaddleOCR, LayoutLMv3, Donut, ONNX INT8 Quantization, Financial Documents.
+
+% ==============================================================================
+% TABLE DES MATIÈRES ET LISTE DES FIGURES (regroupées sur une page)
+% ==============================================================================
+\tableofcontents
+{\let\clearpage\relax \let\cleardoublepage\relax \vspace{0.6cm} \listoffigures}
+
+% ==============================================================================
+% CHAPITRE 1 : INTRODUCTION GÉNÉRALE
+% ==============================================================================
+\chapter{Introduction Générale}
+
+\section{Contexte}
+Les entreprises, cabinets comptables et directions financières traitent quotidiennement des volumes importants de pièces justificatives : factures fournisseurs, tickets de caisse, relevés et états financiers (bilans, comptes de résultat, tableaux de flux de trésorerie). Bien que le format PDF natif tende à se généraliser, une part considérable de ces documents circule encore sous forme de scans ou de photographies mobiles. La saisie manuelle de ces informations est lente, coûteuse et exposée aux erreurs de transcription.
+
+Les avancées récentes de la vision par ordinateur, combinant traitement d'images classique, reconnaissance optique de caractères (OCR) neuronale et modèles multimodaux texte--image--mise en page, ouvrent la voie à une automatisation fiable de cette chaîne. Toutefois, le domaine financier impose des garanties strictes : une erreur d'un seul chiffre sur un montant TTC ou une TVA invalide immédiatement une écriture comptable.
+
+\section{Problématique}
+L'extraction automatique d'informations à partir de documents financiers se heurte à quatre difficultés techniques majeures :
+\begin{itemize}
+    \item \textbf{Dégradations visuelles} : documents pivotés à $90^\circ$/$180^\circ$/$270^\circ$, faible contraste, ombres portées, flou gaussien, basse résolution ou forte compression JPEG.
+    \item \textbf{Hétérogénéité structurelle et multilinguisme} : aucune norme universelle ne fixe la position du fournisseur, du client ou du total sur une facture ; au Maroc, les pièces mêlent fréquemment français, anglais et arabe.
+    \item \textbf{Risque d'hallucinations numériques} : les modèles génératifs de bout en bout peuvent produire des montants plausibles mais faux s'ils ne sont pas encadrés par des contrôles comptables déterministes.
+    \item \textbf{Contrainte de déploiement local} : les modèles multimodaux lourds exigent un GPU à l'entraînement, mais doivent rester exécutables sur un poste CPU standard lors de l'usage quotidien.
+\end{itemize}
+
+Ces constats nous amènent à la problématique centrale du projet :
+\begin{quote}
+\emph{« Comment concevoir une chaîne de vision par ordinateur et d'extraction d'information capable de traiter des factures et états financiers dégradés sur CPU local, tout en garantissant la fiabilité numérique, la traçabilité des sources et l'optimisation des performances ? »}
+\end{quote}
+
+\section{Objectifs du Projet et Alignement avec le Sujet 4}
+Ce projet répond intégralement aux quatre phases du cahier des charges académique (\emph{Sujet~4 : OCR-Based Information Extraction from Images and PDFs}) sur CPU local, puis étend l'étude par une comparaison rigoureuse de modèles Deep Learning sur GPU Colab. Le tableau~\ref{tab:alignement} synthétise la correspondance entre les exigences du module et nos réalisations.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.0cm} X X@{}}
+\toprule
+\textbf{Phase (Sujet 4)} & \textbf{Socle CPU local (opérationnel)} & \textbf{Extensions avancées (Colab GPU)} \\
+\midrule
+\textbf{1. Prétraitement} \newline (PDF $\rightarrow$ image, inclinaison) &
+Rendu PDF \texttt{pypdfium2} (texte natif vs scan), EXIF, rotation Tesseract OSD ($0/90/180/270^\circ$) et contraste OpenCV CLAHE conditionnel. &
+Augmentations réalistes (flou, JPEG, ombre, basse résolution, rotation avec boîtes) et orientation PP-LCNet côté PaddleOCR. \\
+\addlinespace
+\textbf{2. Extraction OCR} \newline (Tesseract CPU) &
+Tesseract TSV (\texttt{fra}, \texttt{eng}, \texttt{ara}) : mots, confiances et boîtes normalisées dans $[0..1000]$. &
+Benchmark apparié : PP-OCRv5, PP-StructureV3 (blocs + tableaux HTML) et PaddleOCR-VL 0,9B (VLM). \\
+\addlinespace
+\textbf{3. Modélisation} \newline (Regex / Classifieur) &
+Regex multilingues, normalisation \texttt{Decimal} stricte, Naïf Bayes multinomial de type de document. &
+Fine-tuning LayoutLMv3 Base/Large (tags BIO), Donut (image $\rightarrow$ JSON sans OCR), Optuna HPO et Autoencodeur d'anomalies. \\
+\addlinespace
+\textbf{4. Inférence} \newline (Champs structurés) &
+Extraction de 9 champs cibles, contrôles comptables, revue humaine, tableaux financiers et Assistant BM25/SQL. &
+Export ONNX + quantification dynamique INT8 CPU, suivi MLflow, manifestes SHA-256 et intégration locale. \\
+\bottomrule
+\end{tabularx}
+\caption{Alignement de FinDoc AI avec les quatre phases du Sujet 4}
+\label{tab:alignement}
+\end{table}
+
+\section{Structure du rapport}
+Le présent rapport s'articule autour de deux chapitres principaux après cette introduction :
+\begin{itemize}
+    \item Le \textbf{Chapitre 2} présente l'état de l'art des techniques de prétraitement d'image, des moteurs OCR classiques et neuronaux, des architectures multimodales (LayoutLMv3, Donut, VLM) et des méthodes de quantification CPU.
+    \item Le \textbf{Chapitre 3} détaille l'architecture de \textbf{FinDoc AI}, la constitution du corpus mixte anti-fuite, les résultats comparatifs obtenus sur Colab GPU et CPU Windows, la détection d'anomalies ainsi que l'application web livrée.
+\end{itemize}
+
+% ==============================================================================
+% CHAPITRE 2 : ÉTAT DE L'ART ET FONDEMENTS TECHNIQUES
+% ==============================================================================
+\chapter{État de l'Art et Fondements Techniques}
+
+\section{Prétraitement d'Images Documentaires}
+La qualité d'une chaîne d'extraction dépend directement de la propreté de l'image transmise au moteur OCR. Deux opérations de vision par ordinateur jouent un rôle décisif :
+\begin{itemize}
+    \item \textbf{Détection d'orientation (OSD)} : une page pivotée de $90^\circ$ ou $180^\circ$ effondre le rappel d'un moteur OCR standard. La détection d'orientation estime l'angle dominant du texte et redresse l'image avant reconnaissance, tout en reprojetant les boîtes englobantes dans le repère de l'image source.
+    \item \textbf{Rehaussement de contraste adaptatif (CLAHE)} : l'égalisation d'histogramme adaptative limitée en contraste (\emph{Contrast Limited Adaptive Histogram Equalization}) améliore la lisibilité locale des zones sombres ou ombragées. Contrairement à une égalisation globale, CLAHE divise l'image en tuiles ($8\times 8$) et borne l'amplification du bruit (\texttt{clipLimit=2.0}). Appliquée de manière \emph{conditionnelle} (uniquement lorsque l'écart-type des niveaux de gris est inférieur à 55 et si le score OCR pondéré progresse), elle évite de dégrader les scans déjà nets.
+\end{itemize}
+
+\section{Moteurs OCR : Approche Classique et Architectures Neuronales}
+\subsection{Tesseract OCR}
+Tesseract~\cite{smith2007tesseract} constitue la référence open-source sur CPU. Depuis sa version~4, son moteur repose sur un réseau récurrent LSTM bidirectionnel capable de reconnaître des lignes de texte dans plus de cent langues (\texttt{fra}, \texttt{eng}, \texttt{ara}, \texttt{ind}). Son format de sortie TSV fournit, pour chaque mot, sa transcription, son score de confiance et sa boîte englobante $(x_1, y_1, x_2, y_2)$, ce qui permet de relier chaque champ extrait à sa zone visuelle d'origine.
+
+\subsection{PP-OCRv5 et PP-StructureV3}
+La famille PaddleOCR~\cite{paddleocr2025} adopte une architecture modulaire en trois étapes : détection de zones de texte (DBNet++), classification d'orientation (PP-LCNet) et reconnaissance de séquences. \textbf{PP-OCRv5} offre une robustesse nettement supérieure à Tesseract sur les photographies mobiles, le flou et les faibles résolutions. \textbf{PP-StructureV3} ajoute une analyse de mise en page (titres, paragraphes, tableaux HTML), pertinente pour les états financiers mais plus sensible aux ruptures d'ordre de lecture sur des reçus courts.
+
+\section{Extraction d'Information Documentaire par Deep Learning}
+Au-delà des expressions régulières appliquées au texte OCR, trois paradigmes de Deep Learning dominent aujourd'hui la compréhension visuelle de documents (\emph{Document AI}) :
+
+\begin{itemize}
+    \item \textbf{Encodeurs multimodaux OCR-dépendants (LayoutLMv3)}~\cite{huang2022layoutlmv3} : LayoutLMv3 unifie dans un même Transformer les jetons textuels, leurs coordonnées spatiales 2D normalisées dans $[0..1000]$ et les patchs visuels de la page. Formulée en étiquetage de séquences BIO (\texttt{O}, \texttt{B-total}, \texttt{I-total}, etc.), cette approche distingue efficacement des entités de même nature (par exemple le fournisseur et le client) grâce à leur position géométrique, sans jamais inventer de texte absent de l'OCR.
+    \item \textbf{Modèles génératifs sans OCR (Donut)}~\cite{kim2022donut} : \emph{Document Understanding Transformer} relie un encodeur visuel Swin Transformer à un décodeur autorégressif générant directement un objet JSON à partir des pixels. Affranchi des erreurs de cascade OCR et distribué sous licence MIT, Donut reste toutefois exposé à des hallucinations numériques ou à des sorties JSON invalides, nécessitant des garde-fous stricts.
+    \item \textbf{Modèles Vision-Langage spécialisés (PaddleOCR-VL)}~\cite{paddleocrvl2025} : combinant un encodeur visuel à résolution dynamique et un décodeur linguistique (0,9\,B paramètres, licence Apache~2.0, 109 langues), un VLM documentaire offre une excellente compréhension globale de la page au prix d'une latence plus élevée et d'une absence native de boîtes englobantes par mot.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l l X X@{}}
+\toprule
+\textbf{Architecture} & \textbf{Entrée} & \textbf{Atout principal} & \textbf{Limite principale} \\
+\midrule
+OCR + Règles & Image $\rightarrow$ Texte & Rapide, déterministe, explicable & Sensible aux mises en page inédites \\
+LayoutLMv3 & Image + Mots + Boîtes & Contexte spatial 2D, export ONNX/INT8, zéro invention de texte & Dépend de la qualité OCR ; licence CC BY-NC-SA 4.0 \\
+Donut & Image seule & Fin-à-fin sans OCR, licence MIT & Génératif (risque d'hallucination), pas de score par champ \\
+PaddleOCR-VL & Image seule & Très haute qualité multilingue, Apache 2.0 & Latence élevée, coût mémoire, pas de boîtes par mot \\
+\bottomrule
+\end{tabularx}
+\caption{Synthèse comparative des paradigmes d'extraction documentaire}
+\label{tab:paradigmes}
+\end{table}
+
+\section{Optimisation CPU (ONNX / INT8) et Métriques d'Évaluation}
+Pour déployer un Transformer multimodal comme LayoutLMv3 Large sur un PC portable sans GPU dédié, l'exportation vers le graphe statique \textbf{ONNX} suivie d'une \textbf{quantification dynamique INT8}~\cite{jacob2018quantization} convertit les poids des opérations matricielles (\texttt{MatMul}, \texttt{Gemm}) de virgule flottante 32 bits (FP32) en entiers 8 bits, réduisant fortement empreinte mémoire et latence CPU.
+
+Parallèlement, la détection d'anomalies comptables confronte les approches statistiques non supervisées (\emph{Isolation Forest}, \emph{One-Class SVM}, \emph{Autoencodeur}) aux règles arithmétiques exactes ($\text{HT} + \text{TVA} = \text{TTC}$). L'évaluation distingue la qualité de lecture OCR (\textbf{CER} et \textbf{WER}, distances d'édition normalisées) de la qualité d'extraction finale (\textbf{Micro-F1} sur les champs et \textbf{Exactitude numérique} canonique) :
+\[
+\text{Micro-F1} = \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}, \qquad
+\text{CER} = \frac{S + D + I}{N_{\text{car}}}
+\]
+où $S, D, I$ désignent les substitutions, suppressions et insertions sur $N_{\text{car}}$ caractères de référence.
+
+% ==============================================================================
+% CHAPITRE 3 : CONCEPTION, RÉALISATION ET RÉSULTATS EXPÉRIMENTAUX
+% ==============================================================================
+\chapter{Conception, Réalisation et Résultats Expérimentaux}
+
+\section{Architecture Globale et Environnement Technique}
+\textbf{FinDoc AI} repose sur une architecture modulaire séparant le cœur applicatif local (\texttt{findoc/}) du laboratoire d'expérimentation reproductible (\texttt{research/} et 11 notebooks Colab). La figure~\ref{fig:arch} illustre le flux complet de traitement d'un document, de son importation jusqu'à son interrogation par l'assistant financier.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    box/.style={
+        rectangle, rounded corners=4pt, draw=emsidark, thick,
+        fill=softgray, text width=3.2cm, align=center,
+        minimum height=2.2cm, font=\footnotesize
+    },
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=emsigreen}
+]
+\node[box] (s1) {
+    \textbf{\color{emsidark}1. Ingestion}\\[3pt]
+    Upload PDF / Image\\
+    File SQLite (WAL)\\
+    Déduplication SHA-256\\
+    Regroupement multi-pages
+};
+\node[box, right=of s1] (s2) {
+    \textbf{\color{emsidark}2. Prétraitement \& OCR}\\[3pt]
+    PDF natif (\texttt{pypdfium2})\\
+    ou Scan : OSD + CLAHE\\
+    Tesseract / PP-OCR\\
+    PaddleOCR-VL 1.5 local
+};
+\node[box, right=of s2] (s3) {
+    \textbf{\color{emsidark}3. Extraction IA}\\[3pt]
+    Regex + \texttt{Decimal}\\
+    Naïf Bayes (type doc)\\
+    LayoutLMv3 Large INT8\\
+    Complétion Groq vérifiée
+};
+\node[box, right=of s3] (s4) {
+    \textbf{\color{emsidark}4. Revue \& Assistant}\\[3pt]
+    Contrôle HT+TVA=TTC\\
+    Surlignage des sources\\
+    Assistant BM25 cité\\
+    Agrégats SQL vérifiés
+};
+
+\draw[arrow] (s1) -- (s2);
+\draw[arrow] (s2) -- (s3);
+\draw[arrow] (s3) -- (s4);
+\end{tikzpicture}%
+}
+\caption{Architecture modulaire de bout en bout du système FinDoc AI}
+\label{fig:arch}
+\end{figure}
+
+L'extraction cible neuf champs structurés pour les factures : \texttt{supplier} (fournisseur), \texttt{customer} (client), \texttt{invoice\_number}, \texttt{date}, \texttt{currency}, \texttt{subtotal} (HT), \texttt{vat} (TVA), \texttt{total} (TTC) et \texttt{payment\_terms}. Pour les états financiers, \texttt{findoc/statements.py} reconstruit les postes, colonnes, exercices et multiplicateurs d'unités (ex. milliers de MAD) à partir de la géométrie de page.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Composant} & \textbf{Technologies et configurations utilisées} \\
+\midrule
+Backend \& Stockage local & Python 3.11, serveur HTTP + SSE temps réel (\texttt{findoc/server.py}), SQLite en mode WAL \\
+Vision \& OCR CPU & \texttt{pypdfium2}, Pillow, OpenCV (CLAHE), Tesseract (\texttt{fra}, \texttt{eng}, \texttt{ara}, \texttt{ind}), RapidOCR, llama.cpp (PaddleOCR-VL 1.5 GGUF) \\
+Deep Learning \& Optimisation & PyTorch, Hugging Face Transformers, PaddleOCR 3.3.2, ONNX Runtime (INT8), Optuna, MLflow \\
+Entraînement GPU & Google Colab (GPU NVIDIA A100), 11 notebooks (\texttt{00} à \texttt{10}) + archive source versionnée \\
+Interface \& Tests & Web UI locale (HTML/CSS/JS), surlignage interactif des boîtes, tests unitaires (\texttt{unittest}) \\
+\bottomrule
+\end{tabularx}
+\caption{Environnement de développement et stack technique de FinDoc AI}
+\label{tab:stack}
+\end{table}
+
+\section{Corpus Mixte, Augmentation et Prévention du \emph{Data Leakage}}
+Afin d'entraîner et d'évaluer nos modèles dans des conditions réalistes tout en respectant les licences, nous avons assemblé un \textbf{corpus mixte} de \textbf{1\,778 pages} combinant :
+\begin{enumerate}
+    \item Un \textbf{générateur de factures marocaines synthétiques} (\texttt{research/data.py}) en français et en anglais, organisé en 12 familles de mises en page isolées (8 entraînement, 2 validation, 2 test) avec annotations spatiales BIO.
+    \item Le jeu public réel \textbf{CORD~v2}~\cite{park2019cord} (reçus indonésiens annotés sous licence CC BY 4.0), converti vers le schéma FinDoc avec gestion explicite des masques de supervision partielle (\texttt{supervised\_fields}).
+\end{enumerate}
+
+\textbf{Augmentation hors ligne et contrôle anti-fuite.} Lors de la génération synthétique, chaque page reçoit soit un rendu propre, soit l'une des cinq dégradations réalistes : rotation à $90^\circ$ (avec rotation synchronisée des boîtes), ombre portée, flou gaussien, division de résolution par deux ou forte compression JPEG. Le module \texttt{research/assemble.py} empêche toute fuite entre partitions par regroupement par famille de mise en page, empreintes pixels et hachage perceptuel 64 bits (distance de Hamming $\leq 3$ et ratio d'aspect proche), avec priorité absolue au test puis à la validation.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+\textbf{Source (Corpus mixte Colab)} & \textbf{Entraînement} & \textbf{Validation} & \textbf{Test} & \textbf{Total} \\
+\midrule
+Factures synthétiques (FR/EN) & 547 p. (334 doc.) & 131 p. (82 doc.) & 130 p. (82 doc.) & 808 p. \\
+Reçus réels CORD v2 (ID) & 771 p. (771 doc.) & 99 p. (99 doc.) & 100 p. (100 doc.) & 970 p. \\
+\midrule
+\textbf{Total après audit anti-fuite} & \textbf{1\,318 (74,13\,\%)} & \textbf{230 (12,94\,\%)} & \textbf{230 (12,94\,\%)} & \textbf{1\,778 p.} \\
+\bottomrule
+\end{tabular}
+\caption{Répartition finale du corpus mixte validé sur Colab (manifeste SHA-256 vérifié)}
+\label{tab:corpus}
+\end{table}
+
+\section{Expérimentations GPU : Comparaison de Huit Chaînes d'Extraction}
+Sur les \textbf{230 pages de validation} (131 factures synthétiques + 99 reçus CORD~v2), huit chaînes d'extraction ont été évaluées de manière appariée avec la même métrique Micro-F1 sur les champs supervisés (notebooks \texttt{02} à \texttt{09}). Les résultats sont détaillés dans le tableau~\ref{tab:benchmark_val} et illustrés par la figure~\ref{fig:val_f1}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l r r r l@{}}
+\toprule
+\textbf{Système évalué (230 pages validation)} & \textbf{Précision} & \textbf{Rappel} & \textbf{Micro-F1} & \textbf{Observation clé} \\
+\midrule
+PaddleOCR-VL 0,9B + règles (08) & 99,64\,\% & 89,20\,\% & \textbf{94,13\,\%} & Meilleur F1 ; latence P50 = 7,57\,s/p \\
+PP-OCRv5 + règles (02/09) & 99,61\,\% & 82,35\,\% & \textbf{90,16\,\%} & Meilleur compromis du rapport 09 \\
+Tesseract + OSD + CLAHE + règles & 95,25\,\% & 77,52\,\% & 85,47\,\% & \textbf{+10,57 pts} grâce au prétraitement \\
+Donut (image $\rightarrow$ JSON sans OCR) & 85,61\,\% & 85,33\,\% & 85,47\,\% & Meilleure exact. num. (\textbf{88,79\,\%}) \\
+LayoutLMv3 Large (PyTorch) & 90,39\,\% & 66,72\,\% & 76,77\,\% & +2,61 pts vs Base ; exporté INT8 \\
+Tesseract brut + règles & 95,04\,\% & 61,80\,\% & 74,90\,\% & Pénalisé sur pages pivotées \\
+LayoutLMv3 Base (PyTorch) & 84,38\,\% & 66,16\,\% & 74,16\,\% & Plus léger mais moins précis \\
+PP-StructureV3 + règles & 63,44\,\% & 23,21\,\% & 33,98\,\% & Ordre de blocs inadapté aux reçus \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison appariée des huit approches sur les 230 pages de validation Colab}
+\label{tab:benchmark_val}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    width=0.90\textwidth,
+    height=6.2cm,
+    bar width=9pt,
+    xmin=0, xmax=109,
+    ymin=0.4, ymax=8.6,
+    xlabel={Micro-F1 sur les 230 pages de validation (\%)},
+    ytick={1,2,3,4,5,6,7,8},
+    yticklabels={
+        {PP-StructureV3 + règles},
+        {LayoutLMv3 Base},
+        {Tesseract brut + règles},
+        {LayoutLMv3 Large},
+        {Donut (sans OCR)},
+        {Tesseract + OSD/CLAHE},
+        {PP-OCRv5 + règles},
+        {PaddleOCR-VL + règles}
+    },
+    y tick label style={font=\footnotesize},
+    x tick label style={font=\footnotesize},
+    xlabel style={font=\small},
+    nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}\%},
+    nodes near coords align={horizontal},
+    every node near coord/.append style={font=\scriptsize\bfseries, color=black},
+    xmajorgrids=true,
+    grid style={dashed, gray!35},
+    axis lines*=left
+]
+\addplot[fill=emsigreen!80, draw=emsidark] coordinates {
+    (33.98,1)
+    (74.16,2)
+    (74.90,3)
+    (76.77,4)
+    (85.47,5)
+    (85.47,6)
+    (90.16,7)
+    (94.13,8)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Micro-F1 comparé des huit chaînes d'extraction sur le jeu de validation (230 pages)}
+\label{fig:val_f1}
+\end{figure}
+
+\textbf{Enseignements clés.} Notre prétraitement OpenCV/OSD fait progresser Tesseract de 74,90\,\% à 85,47\,\% (+10,57 points) en corrigeant les pages pivotées à $90^\circ$ (où Tesseract brut ne récupérait qu'un seul champ exact sur 150). Sur la cohorte locale Windows (12 pages anglaises synthétiques), ce prétraitement abaisse le CER de \textbf{18,56\,\% à 3,46\,\%} et le WER de \textbf{38,28\,\% à 10,50\,\%}, portant les montants exacts de 18/21 à 21/21. \textbf{PP-OCRv5 + règles} (90,16\,\%) et \textbf{PaddleOCR-VL} (94,13\,\%) dominent le Micro-F1 global, tandis que \textbf{Donut} obtient la meilleure exactitude numérique (88,79\,\% contre 70,55\,\% pour PaddleOCR-VL).
+
+\section{Transfer Learning LayoutLMv3 Large et Quantification ONNX INT8}
+Afin d'exploiter conjointement le texte, l'image et la position spatiale des mots sur des mises en page ambiguës (par exemple distinguer le client du fournisseur), nous avons adapté \texttt{microsoft/layoutlmv3-large} par transfert d'apprentissage (carnet~\texttt{04}) : optimiseur AdamW, taux d'apprentissage initial $3 \times 10^{-5}$, lot effectif de 32, maximum 10 époques avec arrêt anticipé (\emph{early stopping}, patience 2) et graine 41.
+
+Le meilleur point de contrôle a été exporté au format ONNX (opset~17) puis quantifié dynamiquement en INT8 via ONNX Runtime (carnet~\texttt{10}). Comme l'illustre la figure~\ref{fig:int8}, la latence médiane sur CPU passe de \textbf{2,00\,s à 1,22\,s par page} (\textbf{$-39\,\%$}) pour un écart négligeable de \textbf{0,05 point} de Micro-F1 (76,77\,\% $\rightarrow$ 76,72\,\%).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=0.45\textwidth,
+    height=4.6cm,
+    bar width=26pt,
+    ymin=0, ymax=2.45,
+    enlarge x limits=0.45,
+    ylabel={Latence médiane CPU (s/page)},
+    xtick={1,2},
+    xticklabels={PyTorch FP32, ONNX INT8},
+    tick label style={font=\footnotesize},
+    ylabel style={font=\footnotesize},
+    nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}\,s},
+    every node near coord/.append style={font=\footnotesize\bfseries},
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    title={\small Gain de latence ($-39\,\%$)},
+    axis lines*=left
+]
+\addplot[fill=honorisred!75, draw=honorisred] coordinates {(1, 2.00) (2, 1.22)};
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=0.45\textwidth,
+    height=4.6cm,
+    bar width=26pt,
+    ymin=70, ymax=80,
+    enlarge x limits=0.45,
+    ylabel={Micro-F1 validation (\%)},
+    xtick={1,2},
+    xticklabels={PyTorch FP32, ONNX INT8},
+    tick label style={font=\footnotesize},
+    ylabel style={font=\footnotesize},
+    nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}\,\%},
+    every node near coord/.append style={font=\footnotesize\bfseries},
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    title={\small Préservation du F1 ($-0{,}05$\,pt)},
+    axis lines*=left
+]
+\addplot[fill=emsigreen!80, draw=emsidark] coordinates {(1, 76.77) (2, 76.72)};
+\end{axis}
+\end{tikzpicture}
+\caption{Impact de la quantification dynamique ONNX INT8 sur LayoutLMv3 Large (CPU Colab)}
+\label{fig:int8}
+\end{figure}
+
+\section{Évaluation Locale sur CPU, Anomalies et Application Livrée}
+\subsection{Test Local du Mode Haute Précision et Seconde Passe Hybride}
+Le modèle \texttt{layout-int8.onnx} exporté de Colab a été déployé localement sur Windows en mode \textbf{Haute précision} (Tesseract + OpenCV + règles + seconde passe LayoutLMv3 Large INT8). Évaluée de manière autonome sur les \textbf{230 pages de test} CPU sans intervention humaine ni appel LLM (\texttt{research/local\_test.py}), la chaîne obtient les scores du tableau~\ref{tab:local_test}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+\textbf{Population (Test local CPU)} & \textbf{Pages} & \textbf{Précision} & \textbf{Rappel} & \textbf{Micro-F1} & \textbf{Montants exacts} & \textbf{P50} \\
+\midrule
+Factures synthétiques FR/EN & 130 & 96,24\,\% & 94,83\,\% & \textbf{95,53\,\%} & 241/246 (97,97\,\%) & 4,13\,s \\
+Reçus indonésiens CORD v2 & 100 & 57,50\,\% & 23,12\,\% & 32,97\,\% & 46/199 (23,12\,\%) & 4,10\,s \\
+\midrule
+\textbf{Ensemble (230 pages)} & \textbf{230} & \textbf{93,40\,\%} & \textbf{83,18\,\%} & \textbf{88,00\,\%} & \textbf{287/445 (64,49\,\%)} & \textbf{4,12\,s} \\
+\bottomrule
+\end{tabular}
+\caption{Évaluation locale CPU du mode Haute précision sur la partition de test (230 pages)}
+\label{tab:local_test}
+\end{table}
+
+Cet essai démontre une excellente fiabilité sur les factures structurées FR/EN (95,53\,\% F1, 97,97\,\% sur les montants), mais un décrochage sur les reçus indonésiens CORD (32,97\,\% F1, 128 montants manqués sur 199), soulignant le besoin d'un corpus de factures marocaines réelles annotées. Sur un comparatif hybride local de 12 pages synthétiques (\texttt{research/compare\_local.py}), la seconde passe LayoutLMv3 INT8 fait passer Tesseract de \textbf{96,13\,\% à 98,92\,\% (+2,79 pts)} pour +0,88\,s/page, en récupérant les noms de clients omis par les règles (ex. « Coop Rabat » sur la facture basse résolution de démonstration).
+
+En complément, une intégration locale hors ligne de \textbf{PaddleOCR-VL 1.5} (poids GGUF via \texttt{llama.cpp}) a été validée sur GPU portable (GTX 1650 Max-Q) : après préchargement, la facture \texttt{MA-41-000068} (TTC 32\,779,24\,MAD) est traitée en 13,47\,s et la facture basse résolution \texttt{MA-41-000033} en 6,50\,s avec les neuf champs exacts.
+
+\subsection{Détection d'Anomalies Comptables}
+Quatre méthodes ont été comparées sur 82 factures de validation contenant 15 anomalies arithmétiques injectées sur le montant TTC (tableau~\ref{tab:anomalies}). La règle arithmétique exacte ($\left|\text{HT} + \text{TVA} - \text{TTC}\right| > \varepsilon$) obtient un F1 parfait de \textbf{1,00} sans fausse alerte, tandis que les détecteurs non supervisés génèrent un taux élevé de faux positifs faute d'historique réel étiqueté. Les règles déterministes restent donc la barrière primaire.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l r l@{}}
+\toprule
+\textbf{Méthode de détection (82 factures)} & \textbf{F1-Score} & \textbf{Constat opérationnel} \\
+\midrule
+Règle arithmétique ($\text{HT} + \text{TVA} = \text{TTC}$) & \textbf{1,000} & 0\,\% faux positifs -- retenue en priorité absolue \\
+Isolation Forest & 0,316 & Trop de fausses alertes sur montants légitimes \\
+One-Class SVM & 0,309 & Instable sans cohorte d'anomalies réelles \\
+Autoencodeur (PyTorch, carnet 07) & 0,309 & Non activé par défaut sans jeu réel étiqueté \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des méthodes de détection d'anomalies comptables}
+\label{tab:anomalies}
+\end{table}
+
+\subsection{Application Web Locale, États Financiers et Assistant BM25/SQL}
+L'application web locale (\texttt{http://127.0.0.1:8765/}) réunit l'ensemble des composants dans un poste de revue financière opérationnel :
+\begin{itemize}
+    \item \textbf{Import et modes de traitement} : glisser-déposer PDF/images (jusqu'à 24\,Mo / 60 pages), déduplication SHA-256, regroupement automatique des photos d'une facture multi-pages et sélection du mode (\emph{Rapide}, \emph{Équilibré}, \emph{Haute précision INT8}, \emph{PP-OCR + LayoutLMv3} ou \emph{PaddleOCR-VL 1.5}).
+    \item \textbf{Revue humaine et garde-fous} : surlignage visuel de la zone source de chaque champ, calcul automatique des montants manquants (HT, TVA ou TTC), complétion optionnelle via Groq (GPT-OSS 20B) revérifiée dans le texte OCR, et validation versionnée (\texttt{status='verified'}).
+    \item \textbf{États financiers et Assistant sans hallucination} : extraction tabulaire de bilans, comptes de résultat et flux de trésorerie (export CSV structuré), recherche plein texte \textbf{BM25} (MRR = 1,00 en 27\,ms) avec citations cliquables vers la page source, et calculs financiers exacts (totaux par devise, croissance du chiffre d'affaires, marge nette, équilibre actif/passif) exécutés en \textbf{SQL déterministe} sur les montants vérifiés uniquement.
+\end{itemize}
+
+% ==============================================================================
+% CONCLUSION GÉNÉRALE
+% ==============================================================================
+\chapter*{Conclusion Générale}
+\addcontentsline{toc}{chapter}{Conclusion Générale}
+\markboth{Conclusion Générale}{}
+
+Ce projet nous a permis de concevoir, expérimenter et livrer \textbf{FinDoc AI}, une solution complète d'extraction et de vérification de documents financiers répondant intégralement au Sujet~4 de Vision par Ordinateur tout en intégrant l'état de l'art du Deep Learning multimodal.
+
+Sur le plan scientifique, notre démarche comparative sur un corpus mixte audité contre toute fuite de données (1\,778 pages) a mis en lumière trois enseignements majeurs : (1)~un prétraitement d'image ciblé (orientation OSD et CLAHE conditionnel) apporte un gain massif de +10,57 points de Micro-F1 sur Tesseract ; (2)~les moteurs neuronaux récents (\textbf{PP-OCRv5} à 90,16\,\% et \textbf{PaddleOCR-VL} à 94,13\,\%) surclassent les pipelines classiques, tandis que \textbf{LayoutLMv3 Large INT8} (latence réduite de 39\,\% sur CPU) constitue une seconde passe pertinente pour résoudre les ambiguïtés spatiales ; (3)~dans le domaine financier, l'IA doit toujours être encadrée par des barrières déterministes : le parsing \texttt{Decimal}, les règles arithmétiques (F1 = 1,00), la revue humaine sourcée et les agrégats SQL garantissent l'absence d'hallucination comptable.
+
+Sur le plan des limites et perspectives, l'écart observé lors du test local CPU entre les factures synthétiques (95,53\,\% F1) et les reçus CORD (32,97\,\% F1) souligne que la prochaine étape prioritaire consiste à constituer un corpus de \textbf{factures marocaines réelles anonymisées} en français et en arabe, afin de ré-entraîner et d'évaluer la combinaison PP-OCRv5 + LayoutLMv3 sur des pièces terrain. Enfin, pour un éventuel déploiement commercial, le remplacement des poids LayoutLMv3 (licence CC BY-NC-SA~4.0) par une architecture sous licence permissive (MIT ou Apache~2.0) permettra de pérenniser la mise en production.
+
+% ==============================================================================
+% BIBLIOGRAPHIE
+% ==============================================================================
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliographie}
+\markboth{Bibliographie}{}
+
+\begin{thebibliography}{99}
+
+\bibitem{smith2007tesseract}
+Smith, R. (2007). \emph{An Overview of the Tesseract OCR Engine}. Proceedings of the 9th International Conference on Document Analysis and Recognition (ICDAR), IEEE, pp. 629--633.
+
+\bibitem{park2019cord}
+Park, S., Shin, S., Lee, B., Lee, J., Surh, J., Seo, M., \& Lee, H. (2019). \emph{CORD: A Consolidated Receipt Dataset for Post-OCR Parsing}. Workshop on Document Intelligence at NeurIPS 2019 (CC BY 4.0).
+
+\bibitem{huang2019sroie}
+Huang, Z., Chen, K., He, J., Bai, X., Karatzas, D., Lu, S., \& Jawahar, C.~V. (2019). \emph{ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction (SROIE)}. ICDAR 2019, pp. 1516--1520.
+
+\bibitem{huang2022layoutlmv3}
+Huang, Y., Lv, T., Cui, L., Lu, Y., \& Wei, F. (2022). \emph{LayoutLMv3: Pre-training for Document AI with Unified Text and Image Masking}. Proceedings of the 30th ACM International Conference on Multimedia (ACM MM 2022), pp. 4083--4091.
+
+\bibitem{kim2022donut}
+Kim, G., Hong, T., Yim, M., Nam, J., Park, J., Yim, J., Hwang, W., Yun, S., Han, D., \& Park, S. (2022). \emph{OCR-free Document Understanding Transformer (Donut)}. European Conference on Computer Vision (ECCV 2022), Springer, pp. 498--517.
+
+\bibitem{paddleocr2025}
+Cui, C., Sun, T., Lin, M., et al. (2025). \emph{PaddleOCR 3.0 Technical Report: PP-OCRv5 and PP-StructureV3}. Baidu PaddlePaddle. \url{https://github.com/PaddlePaddle/PaddleOCR}
+
+\bibitem{paddleocrvl2025}
+PaddlePaddle Team. (2025). \emph{PaddleOCR-VL: Boosting Multilingual Document Parsing via a 0.9B Ultra-Compact Vision-Language Model}. Hugging Face / Apache 2.0. \url{https://huggingface.co/PaddlePaddle/PaddleOCR-VL}
+
+\bibitem{jacob2018quantization}
+Jacob, B., Kligys, S., Chen, B., Zhu, M., Tang, M., Howard, A., Adam, H., \& Kalenichenko, D. (2018). \emph{Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference}. IEEE/CVF CVPR 2018, pp. 2704--2713.
+
+\end{thebibliography}
+
+\end{document}
